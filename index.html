@@ -44,7 +44,7 @@
         </div>
       </div>
       <div id="marketStatusBadge" class="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-950/70 px-2.5 py-1 text-[11px] text-slate-300"></div>
-      <p id="dataSourceStatus" class="mt-1.5 text-[11px] leading-snug text-slate-400">全历史 6,979 根日线已加载 (1999~2026) · 唤醒即自动刷新</p>
+      <p id="dataSourceStatus" class="mt-1.5 text-[11px] leading-snug text-slate-400">全历史 6,979 根日线已加载 (1999~2026)</p>
 
       <!-- Action Toolbar (Touch Friendly >= 44px) -->
       <div class="mt-3 grid grid-cols-3 gap-2">
@@ -119,6 +119,19 @@
             <tbody id="signalLogBody" class="divide-y divide-slate-800/70 text-slate-200"></tbody>
           </table>
         </div>
+      </div>
+    </details>
+
+    <!-- Collapsible Annual Returns Calendar Grid -->
+    <details class="group mt-3 sm:mt-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-3.5 sm:p-5">
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-white sm:text-base">
+        <span>策略历年收益日历（1999~2026）</span>
+        <span class="text-xs font-normal text-slate-400 group-open:hidden">点击展开 ▾</span>
+        <span class="hidden text-xs font-normal text-slate-400 group-open:inline">收起 ▴</span>
+      </summary>
+      <div class="mt-3">
+        <div id="annualSummary" class="mb-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs tabular-nums"></div>
+        <div id="annualCalendarGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2 tabular-nums"></div>
       </div>
     </details>
   </div>
@@ -245,32 +258,68 @@
         const mm = diffMins % 60;
         return hh > 0 ? `${hh}小时${mm}分` : `${mm}分钟`;
       };
-      if (wd === 'Sat' || wd === 'Sun') {
+      if (wd === 'Sat' || (wd === 'Fri' && mins >= 1200) || (wd === 'Sun' && mins < 1260)) {
+        const extra = wd === 'Sun' ? ` · 距夜盘开市 ${fmtDur(1260 - mins)}` : '';
         return {
           dot: 'bg-slate-400',
           cls: 'border-slate-700/80 bg-slate-950/70 text-slate-300',
-          text: '周末休市 · 信号已按最近收盘价确认'
+          text: `周末休市${extra}`
         };
       }
       if (mins >= 570 && mins < 960) {
         return {
           dot: 'bg-emerald-400 pulse-dot',
           cls: 'border-amber-500/40 bg-amber-500/10 text-amber-200',
-          text: `美股盘中 · 信号尚未收盘锁定（距收盘 ${fmtDur(960 - mins)}）`
+          text: `美股常规盘中 · 信号尚未收盘锁定（距收盘 ${fmtDur(960 - mins)}）`
         };
       }
       if (mins >= 240 && mins < 570) {
         return {
           dot: 'bg-sky-400',
           cls: 'border-sky-500/35 bg-sky-500/10 text-sky-200',
-          text: `美股盘前 · 距开盘 ${fmtDur(570 - mins)}`
+          text: `美股盘前 · 距常规开盘 ${fmtDur(570 - mins)}`
+        };
+      }
+      if (mins >= 960 && mins < 1200) {
+        return {
+          dot: 'bg-emerald-400',
+          cls: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200',
+          text: '美股盘后 · 常规信号已按收盘价确认'
+        };
+      }
+      if (mins >= 1200 && mins < 1260) {
+        return {
+          dot: 'bg-slate-400',
+          cls: 'border-slate-700/80 bg-slate-950/70 text-slate-300',
+          text: `每日结算休市（1小时）· 距夜盘 ${fmtDur(1260 - mins)}`
         };
       }
       return {
-        dot: 'bg-emerald-400',
-        cls: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200',
-        text: '美股已收盘 · 信号已按收盘价确认'
+        dot: 'bg-indigo-400 pulse-dot',
+        cls: 'border-indigo-500/40 bg-indigo-500/10 text-indigo-200',
+        text: '美股夜盘（23/5）· 信号以美东16:00收盘价为准'
       };
+    }
+
+    function toEtTradeDateStr(unixSeconds) {
+      const dt = unixSeconds ? new Date(unixSeconds * 1000) : new Date();
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York',
+        weekday: 'short',
+        hour: '2-digit',
+        hour12: false
+      }).formatToParts(dt);
+      const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+      const h = parseInt(map.hour, 10) % 24;
+      const shifted = (h >= 21 && ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'].includes(map.weekday))
+        ? new Date(dt.getTime() + 86400000)
+        : dt;
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/New_York',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(shifted);
     }
 
     function renderMarketStatus() {
@@ -708,7 +757,6 @@
         <div class="mb-4 rounded-xl border border-blue-500/25 bg-blue-950/20 p-3">
           <div class="mb-2 flex items-center justify-between gap-2">
             <span class="text-xs font-semibold text-blue-300">下一交易日临界触发价反推</span>
-            <span class="text-[10px] text-slate-400">设好券商闹钟，无需盯盘</span>
           </div>
           <div class="space-y-2 sm:space-y-0 sm:grid sm:grid-cols-3 sm:gap-2 text-xs tabular-nums">
             <div class="flex items-center justify-between sm:block rounded-lg bg-slate-900/80 px-3 py-2 sm:p-2 border border-slate-800">
@@ -1247,10 +1295,140 @@
       }
     }
 
+    function computeAnnualReturns(series, ma150, rsi14) {
+      let simHold = false;
+      let openStartIdx = null;
+      let openType = '';
+      let eq = 1.0;
+      let bh = 1.0;
+
+      const yearMap = new Map();
+      let curYear = series[0].d.slice(0, 4);
+      let yearStartEq = 1.0;
+      let yearStartBh = 1.0;
+
+      for (let i = 1; i < series.length; i++) {
+        const y = series[i].d.slice(0, 4);
+        if (y !== curYear) {
+          yearMap.set(curYear, {
+            year: curYear,
+            stratRet: (eq / yearStartEq - 1) * 100,
+            bhRet: (bh / yearStartBh - 1) * 100
+          });
+          curYear = y;
+          yearStartEq = eq;
+          yearStartBh = bh;
+        }
+
+        const dailyFactor = series[i].c / series[i - 1].c;
+        bh *= dailyFactor;
+        if (simHold) eq *= dailyFactor;
+
+        if (i >= 150) {
+          const res = evaluateAt(series, ma150, rsi14, i, simHold);
+          if (res) {
+            if (!simHold && res.signal.startsWith('BUY')) {
+              simHold = true;
+              openStartIdx = i;
+              openType = res.signal === 'BUY_LEFT' ? 'left' : 'right';
+            } else if (simHold && res.signal === 'SELL') {
+              if (!(openType === 'left' && i < openStartIdx + 2)) {
+                simHold = false;
+                openStartIdx = null;
+              }
+            }
+          }
+        }
+      }
+
+      yearMap.set(curYear, {
+        year: curYear,
+        stratRet: (eq / yearStartEq - 1) * 100,
+        bhRet: (bh / yearStartBh - 1) * 100
+      });
+
+      const firstD = series[0].d.slice(0, 10);
+      const lastD = series[series.length - 1].d.slice(0, 10);
+      const yearsSpan = Math.max(1 / 365.2425, (new Date(lastD) - new Date(firstD)) / (365.2425 * 86400000));
+      const stratCagr = (Math.pow(eq, 1 / yearsSpan) - 1) * 100;
+      const bhCagr = (Math.pow(bh, 1 / yearsSpan) - 1) * 100;
+
+      return {
+        years: Array.from(yearMap.values()),
+        totalStratRet: (eq - 1) * 100,
+        totalBhRet: (bh - 1) * 100,
+        stratCagr,
+        bhCagr
+      };
+    }
+
+    function renderAnnualCalendar() {
+      const grid = document.getElementById('annualCalendarGrid');
+      const sumEl = document.getElementById('annualSummary');
+      if (!grid || !sumEl) return;
+
+      const series = getActiveSeries();
+      const { ma150, rsi14 } = computeIndicators(series);
+      const { years, totalStratRet, totalBhRet, stratCagr, bhCagr } = computeAnnualReturns(series, ma150, rsi14);
+      const latestYear = years[years.length - 1]?.year;
+
+      const posYears = years.filter(x => x.stratRet > 0).length;
+      const best = years.reduce((a, b) => (b.stratRet > a.stratRet ? b : a), years[0]);
+      const worst = years.reduce((a, b) => (b.stratRet < a.stratRet ? b : a), years[0]);
+
+      sumEl.innerHTML = `
+        <div class="rounded-xl bg-slate-950/60 p-2 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400">年化收益 (同期QQQ)</div>
+          <div class="mt-0.5 font-bold text-emerald-400">+${stratCagr.toFixed(2)}% <span class="text-[10px] font-normal text-slate-400">(+${bhCagr.toFixed(2)}%)</span></div>
+        </div>
+        <div class="rounded-xl bg-slate-950/60 p-2 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400">策略累计 (同期QQQ)</div>
+          <div class="mt-0.5 font-bold text-emerald-400">+${totalStratRet.toFixed(0)}% <span class="text-[10px] font-normal text-slate-400">(+${totalBhRet.toFixed(0)}%)</span></div>
+        </div>
+        <div class="rounded-xl bg-slate-950/60 p-2 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400">正收益年份</div>
+          <div class="mt-0.5 font-bold text-white">${posYears} / ${years.length} 年</div>
+        </div>
+        <div class="rounded-xl bg-slate-950/60 p-2 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400">最佳 / 最差年份</div>
+          <div class="mt-0.5 font-bold text-slate-200"><span class="text-emerald-400">+${best.stratRet.toFixed(1)}%</span> / <span class="text-rose-400">${worst.stratRet.toFixed(1)}%</span></div>
+        </div>
+      `;
+
+      grid.innerHTML = years.slice().reverse().map(item => {
+        const r = item.stratRet;
+        const b = item.bhRet;
+        let boxCls = 'border-slate-800 bg-slate-950/60';
+        let txtCls = 'text-slate-300';
+        if (r >= 20) {
+          boxCls = 'border-emerald-500/45 bg-emerald-500/15';
+          txtCls = 'text-emerald-300';
+        } else if (r > 0) {
+          boxCls = 'border-emerald-500/25 bg-emerald-500/10';
+          txtCls = 'text-emerald-400';
+        } else if (r <= -10) {
+          boxCls = 'border-rose-500/45 bg-rose-500/15';
+          txtCls = 'text-rose-300';
+        } else if (r < 0) {
+          boxCls = 'border-rose-500/25 bg-rose-500/10';
+          txtCls = 'text-rose-400';
+        }
+        const yLabel = item.year === latestYear ? `${item.year} YTD` : item.year;
+        return `
+          <div class="rounded-xl border p-2 sm:p-2.5 text-center ${boxCls}">
+            <div class="text-[10px] font-medium text-slate-400">${yLabel}</div>
+            <div class="mt-0.5 text-xs sm:text-sm font-bold ${txtCls}">${r >= 0 ? '+' : ''}${r.toFixed(1)}%</div>
+            <div class="mt-0.5 text-[9px] text-slate-500">QQQ ${b >= 0 ? '+' : ''}${b.toFixed(0)}%</div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function renderAll() {
       renderCacheStatus();
       renderCard();
       renderLogs();
+      renderAnnualCalendar();
     }
 
     document.getElementById('card-QQQ').addEventListener('click', (e) => {
@@ -1313,7 +1491,7 @@
         start: Math.max(150, state.data.length - 130),
         end: state.data.length - 1
       };
-      document.getElementById('dataSourceStatus').textContent = `全历史 ${state.data.length.toLocaleString()} 根日线已重置 (1999~2026) · 唤醒即自动刷新`;
+      document.getElementById('dataSourceStatus').textContent = `全历史 ${state.data.length.toLocaleString()} 根日线已重置 (1999~2026)`;
       renderAll();
       showToast('已清除本地增量缓存，恢复至内置基准数据');
     });
@@ -1324,7 +1502,7 @@
       if (!resp.ok) throw new Error('Finnhub HTTP ' + resp.status);
       const q = await resp.json();
       if (!q || !q.c || q.c <= 0) throw new Error('Invalid Finnhub quote');
-      const quoteDate = toEtDateStr(q.t);
+      const quoteDate = toEtTradeDateStr(q.t);
       const bar = { d: quoteDate, o: Number((q.o || q.c).toFixed(2)), h: Number((q.h || q.c).toFixed(2)), l: Number((q.l || q.c).toFixed(2)), c: Number(q.c.toFixed(2)) };
       const lastDate = state.data[state.data.length - 1].d;
       const dayGap = (new Date(quoteDate) - new Date(lastDate)) / 86400000;
@@ -1386,7 +1564,7 @@
         if (state.finnhubKey) await fetchFinnhubQuote(state.finnhubKey);
         else await fetchYahooViaProxy();
         const now = new Date().toLocaleTimeString('zh-CN', { hour12: false });
-        document.getElementById('dataSourceStatus').textContent = `QQQ 实时行情已同步（${now}）· 唤醒自动刷新`;
+        document.getElementById('dataSourceStatus').textContent = `QQQ 实时行情已同步（${now}）`;
         showToast('QQQ 实时行情已更新');
         renderAll();
         checkSignalsAndAlert();
