@@ -78,15 +78,19 @@
       <!-- Collapsible Persistent Finnhub API Key -->
       <details id="tokenDetails" open class="mt-2.5 rounded-xl border border-slate-800/80 bg-slate-950/60 px-3 py-2">
         <summary class="flex cursor-pointer list-none items-center justify-between text-[11px] text-slate-400">
-          <span>Finnhub Token 设置</span>
+          <span>行情数据源设置（Token / 专属代理）</span>
           <span class="flex items-center gap-1.5">
             <span id="keySavedBadge" class="text-emerald-400 hidden">已永久保存</span>
             <span id="keyUnsetBadge" class="text-slate-500">点击配置</span>
           </span>
         </summary>
         <div class="mt-2 flex gap-2">
-          <input id="finnhubKeyInput" type="password" autocomplete="off" placeholder="粘贴 Finnhub API Key" class="min-h-[42px] w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-base sm:text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none" />
+          <input id="finnhubKeyInput" type="password" autocomplete="off" placeholder="粘贴 Finnhub API Key（盘中直连）" class="min-h-[42px] w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-base sm:text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none" />
           <button id="btnSaveKey" type="button" class="min-h-[42px] shrink-0 rounded-lg bg-slate-800 px-4 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 active:scale-[0.97]">保存</button>
+        </div>
+        <div class="mt-2 flex gap-2">
+          <input id="customProxyInput" type="url" autocomplete="off" placeholder="专属 Cloudflare Worker 地址（盘前/盘后秒刷）" class="min-h-[42px] w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-base sm:text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none" />
+          <button id="btnSaveProxy" type="button" class="min-h-[42px] shrink-0 rounded-lg bg-slate-800 px-4 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 active:scale-[0.97]">保存</button>
         </div>
         <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2">
           <span id="cacheStatusText" class="text-[11px] text-slate-400 tabular-nums">内置基准至 2026-12-04 · 本地增量 0 天</span>
@@ -302,6 +306,7 @@
         SOXX: BASE_DATA.SOXX.map(x => ({ ...x }))
       },
       finnhubKey: '',
+      customProxyUrl: '',
       autoRefresh: false,
       autoTimer: null,
       lastAlertKeys: { QQQ: '', SPY: '', SOXX: '' },
@@ -343,20 +348,34 @@
       } catch (_) {}
     }
 
-    function syncTokenUI(val) {
+    function syncTokenUI() {
+      const hasAny = !!(state.finnhubKey || state.customProxyUrl);
       const saved = document.getElementById('keySavedBadge');
       const unset = document.getElementById('keyUnsetBadge');
       const details = document.getElementById('tokenDetails');
-      if (saved) saved.classList.toggle('hidden', !val);
-      if (unset) unset.classList.toggle('hidden', !!val);
-      if (details && val) details.removeAttribute('open');
+      if (saved) saved.classList.toggle('hidden', !hasAny);
+      if (unset) unset.classList.toggle('hidden', hasAny);
+      if (details && hasAny) details.removeAttribute('open');
     }
 
     function persistKey(val) {
       state.finnhubKey = val;
       try { localStorage.setItem('qqq_finnhub_key', val); } catch (_) {}
       idbSet('qqq_finnhub_key', val);
-      syncTokenUI(val);
+      syncTokenUI();
+    }
+
+    function normalizeProxyUrl(raw) {
+      const s = (raw || '').trim().replace(/\/+$/, '');
+      return /^https?:\/\//i.test(s) ? s : '';
+    }
+
+    function persistProxy(val) {
+      const clean = normalizeProxyUrl(val);
+      state.customProxyUrl = clean;
+      try { localStorage.setItem('qqq_custom_proxy', clean); } catch (_) {}
+      idbSet('qqq_custom_proxy', clean);
+      syncTokenUI();
     }
 
     function loadPersistedState() {
@@ -365,8 +384,13 @@
         if (k) {
           state.finnhubKey = k;
           document.getElementById('finnhubKeyInput').value = k;
-          syncTokenUI(k);
         }
+        const px = localStorage.getItem('qqq_custom_proxy');
+        if (px) {
+          state.customProxyUrl = normalizeProxyUrl(px);
+          document.getElementById('customProxyInput').value = state.customProxyUrl;
+        }
+        syncTokenUI();
         const savedSym = localStorage.getItem('qqq_active_symbol');
         if (savedSym === 'SPY' || savedSym === 'QQQ' || savedSym === 'SOXX') state.symbol = savedSym;
         const auto = localStorage.getItem('qqq_auto_refresh');
@@ -415,8 +439,20 @@
           if (val && !state.finnhubKey) {
             state.finnhubKey = val;
             document.getElementById('finnhubKeyInput').value = val;
-            syncTokenUI(val);
+            syncTokenUI();
             try { localStorage.setItem('qqq_finnhub_key', val); } catch (_) {}
+            if (state.autoRefresh) refreshLive(true);
+          }
+        });
+      }
+      if (!state.customProxyUrl) {
+        idbGet('qqq_custom_proxy', (val) => {
+          const clean = normalizeProxyUrl(val);
+          if (clean && !state.customProxyUrl) {
+            state.customProxyUrl = clean;
+            document.getElementById('customProxyInput').value = clean;
+            syncTokenUI();
+            try { localStorage.setItem('qqq_custom_proxy', clean); } catch (_) {}
             if (state.autoRefresh) refreshLive(true);
           }
         });
@@ -1725,6 +1761,18 @@
       showToast(state.finnhubKey ? 'Token 已永久保存，已开启实时推流' : '已清除 Token');
     });
 
+    document.getElementById('btnSaveProxy').addEventListener('click', () => {
+      const raw = document.getElementById('customProxyInput').value;
+      persistProxy(raw);
+      document.getElementById('customProxyInput').value = state.customProxyUrl;
+      if (state.customProxyUrl) {
+        refreshLive(false);
+        showToast('专属代理已永久保存，正在同步盘前/盘后行情');
+      } else {
+        showToast('已清除专属代理，回退至公共通道');
+      }
+    });
+
     document.querySelectorAll('.sym-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const nextSym = btn.dataset.symbol;
@@ -1779,6 +1827,15 @@
     async function fetchYahooJson(pathAndQuery) {
       const t1 = `https://query1.finance.yahoo.com${pathAndQuery}`;
       const t2 = `https://query2.finance.yahoo.com${pathAndQuery}`;
+      if (state.customProxyUrl) {
+        try {
+          const resp = await fetchWithTimeout(`${state.customProxyUrl}?url=${encodeURIComponent(t1)}`, 4000);
+          if (resp.ok) {
+            const payload = await resp.json();
+            if (payload?.chart?.result?.[0]) return payload;
+          }
+        } catch (_) {}
+      }
       const attempts = [
         { url: `https://api.allorigins.win/raw?url=${encodeURIComponent(t1)}`, wrap: false },
         { url: `https://api.allorigins.win/get?url=${encodeURIComponent(t1)}`, wrap: true },
