@@ -78,19 +78,15 @@
       <!-- Collapsible Persistent Finnhub API Key -->
       <details id="tokenDetails" open class="mt-2.5 rounded-xl border border-slate-800/80 bg-slate-950/60 px-3 py-2">
         <summary class="flex cursor-pointer list-none items-center justify-between text-[11px] text-slate-400">
-          <span>行情数据源设置（Token / 专属代理）</span>
+          <span>Finnhub Token 设置</span>
           <span class="flex items-center gap-1.5">
             <span id="keySavedBadge" class="text-emerald-400 hidden">已永久保存</span>
             <span id="keyUnsetBadge" class="text-slate-500">点击配置</span>
           </span>
         </summary>
         <div class="mt-2 flex gap-2">
-          <input id="finnhubKeyInput" type="password" autocomplete="off" placeholder="粘贴 Finnhub API Key（盘中直连）" class="min-h-[42px] w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-base sm:text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none" />
+          <input id="finnhubKeyInput" type="password" autocomplete="off" placeholder="粘贴 Finnhub API Key" class="min-h-[42px] w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-base sm:text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none" />
           <button id="btnSaveKey" type="button" class="min-h-[42px] shrink-0 rounded-lg bg-slate-800 px-4 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 active:scale-[0.97]">保存</button>
-        </div>
-        <div class="mt-2 flex gap-2">
-          <input id="customProxyInput" type="url" autocomplete="off" placeholder="专属 Cloudflare Worker 地址（盘前/盘后秒刷）" class="min-h-[42px] w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-base sm:text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none" />
-          <button id="btnSaveProxy" type="button" class="min-h-[42px] shrink-0 rounded-lg bg-slate-800 px-4 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 active:scale-[0.97]">保存</button>
         </div>
         <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2">
           <span id="cacheStatusText" class="text-[11px] text-slate-400 tabular-nums">内置基准至 2026-12-04 · 本地增量 0 天</span>
@@ -306,12 +302,10 @@
         SOXX: BASE_DATA.SOXX.map(x => ({ ...x }))
       },
       finnhubKey: '',
-      customProxyUrl: '',
       autoRefresh: false,
       autoTimer: null,
       lastAlertKeys: { QQQ: '', SPY: '', SOXX: '' },
       syncText: { QQQ: '', SPY: '', SOXX: '' },
-      extQuote: { QQQ: null, SPY: null, SOXX: null },
       hoverIdx: -1,
       range: '130D',
       logScale: false,
@@ -349,13 +343,13 @@
     }
 
     function syncTokenUI() {
-      const hasAny = !!(state.finnhubKey || state.customProxyUrl);
+      const hasKey = !!state.finnhubKey;
       const saved = document.getElementById('keySavedBadge');
       const unset = document.getElementById('keyUnsetBadge');
       const details = document.getElementById('tokenDetails');
-      if (saved) saved.classList.toggle('hidden', !hasAny);
-      if (unset) unset.classList.toggle('hidden', hasAny);
-      if (details && hasAny) details.removeAttribute('open');
+      if (saved) saved.classList.toggle('hidden', !hasKey);
+      if (unset) unset.classList.toggle('hidden', hasKey);
+      if (details && hasKey) details.removeAttribute('open');
     }
 
     function persistKey(val) {
@@ -365,30 +359,12 @@
       syncTokenUI();
     }
 
-    function normalizeProxyUrl(raw) {
-      const s = (raw || '').trim().replace(/\/+$/, '');
-      return /^https?:\/\//i.test(s) ? s : '';
-    }
-
-    function persistProxy(val) {
-      const clean = normalizeProxyUrl(val);
-      state.customProxyUrl = clean;
-      try { localStorage.setItem('qqq_custom_proxy', clean); } catch (_) {}
-      idbSet('qqq_custom_proxy', clean);
-      syncTokenUI();
-    }
-
     function loadPersistedState() {
       try {
         const k = localStorage.getItem('qqq_finnhub_key');
         if (k) {
           state.finnhubKey = k;
           document.getElementById('finnhubKeyInput').value = k;
-        }
-        const px = localStorage.getItem('qqq_custom_proxy');
-        if (px) {
-          state.customProxyUrl = normalizeProxyUrl(px);
-          document.getElementById('customProxyInput').value = state.customProxyUrl;
         }
         syncTokenUI();
         const savedSym = localStorage.getItem('qqq_active_symbol');
@@ -410,25 +386,6 @@
             if (bar && bar.d && bar.c) applyLiveBar(bar, sym);
           }
         }
-        const todayEtInit = toEtDateStr();
-        const nowPartsInit = new Intl.DateTimeFormat('en-US', {
-          timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false
-        }).formatToParts(new Date());
-        const pmInit = Object.fromEntries(nowPartsInit.map(p => [p.type, p.value]));
-        const minsInit = (parseInt(pmInit.hour, 10) % 24) * 60 + parseInt(pmInit.minute, 10);
-        const isWkInit = !['Sat', 'Sun'].includes(pmInit.weekday);
-        const curExtSess = (isWkInit && minsInit >= 240 && minsInit < 570) ? '盘前' : ((isWkInit && minsInit >= 960 && minsInit < 1200) ? '盘后' : '');
-        if (curExtSess) {
-          for (const sym of ['QQQ', 'SPY', 'SOXX']) {
-            const rawExt = localStorage.getItem(`qqq_ext_quote_${sym}`);
-            if (rawExt) {
-              const parsed = JSON.parse(rawExt);
-              if (parsed && parsed.date === todayEtInit && parsed.label === curExtSess && parsed.price > 0) {
-                state.extQuote[sym] = parsed;
-              }
-            }
-          }
-        }
         const curLen = state.series[state.symbol].length;
         state.view = { start: Math.max(150, curLen - 130), end: curLen - 1 };
       } catch (_) {}
@@ -441,18 +398,6 @@
             document.getElementById('finnhubKeyInput').value = val;
             syncTokenUI();
             try { localStorage.setItem('qqq_finnhub_key', val); } catch (_) {}
-            if (state.autoRefresh) refreshLive(true);
-          }
-        });
-      }
-      if (!state.customProxyUrl) {
-        idbGet('qqq_custom_proxy', (val) => {
-          const clean = normalizeProxyUrl(val);
-          if (clean && !state.customProxyUrl) {
-            state.customProxyUrl = clean;
-            document.getElementById('customProxyInput').value = clean;
-            syncTokenUI();
-            try { localStorage.setItem('qqq_custom_proxy', clean); } catch (_) {}
             if (state.autoRefresh) refreshLive(true);
           }
         });
@@ -478,12 +423,11 @@
         const mm = diffMins % 60;
         return hh > 0 ? `${hh}小时${mm}分` : `${mm}分钟`;
       };
-      if (wd === 'Sat' || (wd === 'Fri' && mins >= 1200) || (wd === 'Sun' && mins < 1260)) {
-        const extra = wd === 'Sun' ? ` · 距夜盘开市 ${fmtDur(1260 - mins)}` : '';
+      if (wd === 'Sat' || wd === 'Sun') {
         return {
           dot: 'bg-slate-400',
           cls: 'border-slate-700/80 bg-slate-950/70 text-slate-300',
-          text: `周末休市${extra}`
+          text: '周末休市 · 信号已按最近收盘价确认'
         };
       }
       if (mins >= 570 && mins < 960) {
@@ -493,53 +437,13 @@
           text: `美股常规盘中 · 信号尚未收盘锁定（距收盘 ${fmtDur(960 - mins)}）`
         };
       }
-      if (mins >= 240 && mins < 570) {
-        return {
-          dot: 'bg-sky-400',
-          cls: 'border-sky-500/35 bg-sky-500/10 text-sky-200',
-          text: `美股盘前 · 距常规开盘 ${fmtDur(570 - mins)}`
-        };
-      }
-      if (mins >= 960 && mins < 1200) {
-        return {
-          dot: 'bg-emerald-400',
-          cls: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200',
-          text: '美股盘后 · 常规信号已按收盘价确认'
-        };
-      }
-      if (mins >= 1200 && mins < 1260) {
-        return {
-          dot: 'bg-slate-400',
-          cls: 'border-slate-700/80 bg-slate-950/70 text-slate-300',
-          text: `每日结算休市（1小时）· 距夜盘 ${fmtDur(1260 - mins)}`
-        };
-      }
       return {
-        dot: 'bg-indigo-400 pulse-dot',
-        cls: 'border-indigo-500/40 bg-indigo-500/10 text-indigo-200',
-        text: '美股夜盘（23/5）· 信号以美东16:00收盘价为准'
+        dot: 'bg-slate-400',
+        cls: 'border-slate-700/80 bg-slate-950/70 text-slate-300',
+        text: mins < 570
+          ? `美股休市 · 距常规开盘 ${fmtDur(570 - mins)}`
+          : '美股休市 · 信号已按今日收盘价确认'
       };
-    }
-
-    function toEtTradeDateStr(unixSeconds) {
-      const dt = unixSeconds ? new Date(unixSeconds * 1000) : new Date();
-      const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'America/New_York',
-        weekday: 'short',
-        hour: '2-digit',
-        hour12: false
-      }).formatToParts(dt);
-      const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
-      const h = parseInt(map.hour, 10) % 24;
-      const shifted = (h >= 21 && ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'].includes(map.weekday))
-        ? new Date(dt.getTime() + 86400000)
-        : dt;
-      return new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'America/New_York',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-      }).format(shifted);
     }
 
     function renderMarketStatus() {
@@ -862,11 +766,6 @@
               <span class="text-3xl sm:text-4xl font-bold tracking-tight text-white">$${ev.cT.toFixed(2)}</span>
               <span class="text-xs font-medium ${diffNum >= 0 ? 'text-emerald-400' : 'text-rose-400'}">距MA150: ${diffNum >= 0 ? '+' : ''}${diffPct}%</span>
             </div>
-            ${state.extQuote[state.symbol] ? (() => {
-              const eq = state.extQuote[state.symbol];
-              const pCls = eq.pct >= 0 ? 'text-emerald-300 border-emerald-500/35 bg-emerald-500/10' : 'text-rose-300 border-rose-500/35 bg-rose-500/10';
-              return `<div class="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-medium tabular-nums ${pCls}"><span>${eq.label}实时 $${eq.price.toFixed(2)}</span><span>(${eq.pct >= 0 ? '+' : ''}${eq.pct.toFixed(2)}%)</span></div>`;
-            })() : ''}
           </div>
 
           <div class="flex shrink-0 flex-col items-end gap-1">
@@ -1761,17 +1660,6 @@
       showToast(state.finnhubKey ? 'Token 已永久保存，已开启实时推流' : '已清除 Token');
     });
 
-    document.getElementById('btnSaveProxy').addEventListener('click', () => {
-      const raw = document.getElementById('customProxyInput').value;
-      persistProxy(raw);
-      document.getElementById('customProxyInput').value = state.customProxyUrl;
-      if (state.customProxyUrl) {
-        refreshLive(false);
-        showToast('专属代理已永久保存，正在同步盘前/盘后行情');
-      } else {
-        showToast('已清除专属代理，回退至公共通道');
-      }
-    });
 
     document.querySelectorAll('.sym-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1827,17 +1715,6 @@
     async function fetchYahooJson(pathAndQuery) {
       const t1 = `https://query1.finance.yahoo.com${pathAndQuery}`;
       const t2 = `https://query2.finance.yahoo.com${pathAndQuery}`;
-      if (state.customProxyUrl) {
-        for (const t of [t1, t2]) {
-          try {
-            const resp = await fetchWithTimeout(`${state.customProxyUrl}?url=${encodeURIComponent(t)}`, 4000);
-            if (resp.ok) {
-              const payload = await resp.json();
-              if (payload?.chart?.result?.[0]) return payload;
-            }
-          } catch (_) {}
-        }
-      }
       const attempts = [
         { url: `https://api.allorigins.win/raw?url=${encodeURIComponent(t1)}`, wrap: false },
         { url: `https://api.allorigins.win/get?url=${encodeURIComponent(t1)}`, wrap: true },
@@ -1855,11 +1732,10 @@
       return await Promise.any(racers);
     }
 
-    // ==================== Finnhub Real-Time WebSocket (Pre + Regular + Post) ====================
+    // ==================== Finnhub Real-Time WebSocket (Regular Session) ====================
     let fhWs = null;
     let fhWsTimer = null;
     let fhWsRenderPending = false;
-    let fhWsRegClose = { QQQ: null, SPY: null, SOXX: null };
 
     function scheduleWsRender() {
       if (fhWsRenderPending) return;
@@ -1880,36 +1756,22 @@
       const isWk = !['Sat', 'Sun'].includes(et.weekday);
       if (!isWk) return;
 
-      const p = Number(price);
-      if (et.mins >= 240 && et.mins < 570) {
-        const regClose = fhWsRegClose[sym] || state.series[sym][state.series[sym].length - 1].c;
-        const q = { label: '盘前', date: et.date, price: p, pct: ((p / regClose) - 1) * 100 };
-        state.extQuote[sym] = q;
-        try { localStorage.setItem(`qqq_ext_quote_${sym}`, JSON.stringify(q)); } catch (_) {}
-      } else if (et.mins >= 570 && et.mins < 960) {
-        state.extQuote[sym] = null;
-        const cur = state.series[sym];
-        const last = cur[cur.length - 1];
-        const px = Number(p.toFixed(2));
-        if (last.d === et.date) {
-          const bar = {
-            d: et.date,
-            o: last.o,
-            h: Number(Math.max(last.h, px).toFixed(2)),
-            l: Number(Math.min(last.l, px).toFixed(2)),
-            c: px
-          };
-          applyLiveBar(bar, sym);
-        } else if (et.date > last.d) {
-          const bar = { d: et.date, o: px, h: px, l: px, c: px };
-          applyLiveBar(bar, sym);
-        }
-        fhWsRegClose[sym] = px;
-      } else if (et.mins >= 960 && et.mins < 1200) {
-        const regClose = fhWsRegClose[sym] || state.series[sym][state.series[sym].length - 1].c;
-        const q = { label: '盘后', date: et.date, price: p, pct: ((p / regClose) - 1) * 100 };
-        state.extQuote[sym] = q;
-        try { localStorage.setItem(`qqq_ext_quote_${sym}`, JSON.stringify(q)); } catch (_) {}
+      if (et.mins < 570 || et.mins >= 960) return;
+      const px = Number(Number(price).toFixed(2));
+      const cur = state.series[sym];
+      const last = cur[cur.length - 1];
+      if (last.d === et.date) {
+        const bar = {
+          d: et.date,
+          o: last.o,
+          h: Number(Math.max(last.h, px).toFixed(2)),
+          l: Number(Math.min(last.l, px).toFixed(2)),
+          c: px
+        };
+        applyLiveBar(bar, sym);
+      } else if (et.date > last.d) {
+        const bar = { d: et.date, o: px, h: px, l: px, c: px };
+        applyLiveBar(bar, sym);
       }
 
       const now = new Date().toLocaleTimeString('zh-CN', { hour12: false });
@@ -1973,7 +1835,6 @@
       if (dayGap >= 2) {
         try { await fetchYahooViaProxy(sym); } catch (_) {}
       }
-      fhWsRegClose[sym] = bar.c;
       applyLiveBar(bar, sym);
       try { localStorage.setItem(`qqq_last_live_bar_${sym}`, JSON.stringify(bar)); } catch (_) {}
     }
@@ -1990,53 +1851,6 @@
       const pm = Object.fromEntries(parts.map(p => [p.type, p.value]));
       const mins = (parseInt(pm.hour, 10) % 24) * 60 + parseInt(pm.minute, 10);
       return { weekday: pm.weekday, mins, date: toEtDateStr(unixSeconds) };
-    }
-
-    async function fetchYahooExtended(sym = state.symbol) {
-      const nowEt = getEtParts();
-      const isWeekday = !['Sat', 'Sun'].includes(nowEt.weekday);
-      const inPre = isWeekday && nowEt.mins >= 240 && nowEt.mins < 570;
-      const inPost = isWeekday && nowEt.mins >= 960 && nowEt.mins < 1200;
-
-      if (!inPre && !inPost) {
-        state.extQuote[sym] = null;
-        return;
-      }
-
-      const json = await fetchYahooJson(`/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1m&includePrePost=true`);
-      const res = json?.chart?.result?.[0];
-      if (!res) return;
-      const ts = res.timestamp || [];
-      const closes = res.indicators?.quote?.[0]?.close || [];
-      const meta = res.meta || {};
-      let lastPrice = null;
-      for (let i = closes.length - 1; i >= 0; i--) {
-        if (closes[i] != null && closes[i] > 0 && ts[i]) {
-          const bp = getEtParts(ts[i]);
-          if (bp.date === nowEt.date && ((inPre && bp.mins < 570) || (inPost && bp.mins >= 960))) {
-            lastPrice = closes[i];
-            break;
-          }
-        }
-      }
-      const regClose = meta.regularMarketPrice || state.series[sym][state.series[sym].length - 1].c || meta.chartPreviousClose;
-      if (inPre) {
-        const p = meta.preMarketPrice || lastPrice;
-        if (p && regClose) {
-          const q = { label: '盘前', date: nowEt.date, price: Number(p), pct: ((p / regClose) - 1) * 100 };
-          state.extQuote[sym] = q;
-          try { localStorage.setItem(`qqq_ext_quote_${sym}`, JSON.stringify(q)); } catch (_) {}
-        }
-        return;
-      }
-      if (inPost) {
-        const p = meta.postMarketPrice || lastPrice;
-        if (p && regClose) {
-          const q = { label: '盘后', date: nowEt.date, price: Number(p), pct: ((p / regClose) - 1) * 100 };
-          state.extQuote[sym] = q;
-          try { localStorage.setItem(`qqq_ext_quote_${sym}`, JSON.stringify(q)); } catch (_) {}
-        }
-      }
     }
 
     async function fetchYahooViaProxy(sym = state.symbol) {
@@ -2095,8 +1909,7 @@
     function getRenderSig(sym) {
       const s = state.series[sym];
       const b = s[s.length - 1];
-      const eq = state.extQuote[sym];
-      return `${sym}|${s.length}|${b.d}|${b.c}|${eq ? `${eq.label}:${eq.price.toFixed(2)}` : 'none'}|${state.page}`;
+      return `${sym}|${s.length}|${b.d}|${b.c}|${state.page}`;
     }
 
     async function refreshLive(silent = false) {
@@ -2113,55 +1926,40 @@
         btn.textContent = '刷新中...';
       }
       try {
-        let primaryOk = false;
-        let extOk = false;
         if (state.page === 'portfolio') {
           const nowMs = Date.now();
           if (!silent || nowMs - lastPfSyncMs >= 10000) {
             await syncAllPortfolioSymbols();
             lastPfSyncMs = nowMs;
           }
-          primaryOk = true;
         } else {
           const etNow = getEtParts();
           const isWk = !['Sat', 'Sun'].includes(etNow.weekday);
           const inReg = isWk && etNow.mins >= 570 && etNow.mins < 960;
-          const inExt = isWk && ((etNow.mins >= 240 && etNow.mins < 570) || (etNow.mins >= 960 && etNow.mins < 1200));
           const nowMs = Date.now();
           const needDaily = !silent || inReg || (nowMs - lastDailySyncMs[sym] >= 60000);
 
-          if (silent && !inReg && !inExt && !needDaily) {
+          if (silent && !needDaily) {
             return;
           }
 
-          const primaryPromise = needDaily
-            ? (async () => {
-                if (state.finnhubKey) {
-                  await fetchFinnhubQuote(state.finnhubKey, sym);
-                  if (!silent || nowMs - lastYhReconcileMs[sym] >= 900000) {
-                    try { await fetchYahooViaProxy(sym); lastYhReconcileMs[sym] = nowMs; } catch (_) {}
-                  }
-                } else {
-                  await fetchYahooViaProxy(sym);
-                }
-                lastDailySyncMs[sym] = nowMs;
-              })()
-            : Promise.resolve();
-
-          const tasks = await Promise.allSettled([
-            primaryPromise,
-            inExt ? fetchYahooExtended(sym) : Promise.resolve((state.extQuote[sym] = null))
-          ]);
-          primaryOk = needDaily && tasks[0].status === 'fulfilled';
-          extOk = inExt && tasks[1].status === 'fulfilled';
-          if (!primaryOk && !extOk) throw new Error('All quote sources failed');
+          if (state.finnhubKey) {
+            if (!silent || nowMs - lastYhReconcileMs[sym] >= 900000) {
+              lastYhReconcileMs[sym] = nowMs;
+              try { await fetchYahooViaProxy(sym); } catch (_) {}
+            }
+            await fetchFinnhubQuote(state.finnhubKey, sym);
+          } else {
+            await fetchYahooViaProxy(sym);
+          }
+          lastDailySyncMs[sym] = nowMs;
         }
         const now = new Date().toLocaleTimeString('zh-CN', { hour12: false });
         state.syncText[sym] = `${sym} 实时行情已同步（${now}）`;
         const statusEl = document.getElementById('dataSourceStatus');
         if (statusEl) statusEl.textContent = state.syncText[sym];
         if (!silent || manualToastPending) {
-          showToast(primaryOk ? `${sym} 实时行情已更新` : `${sym} 盘前/盘后已更新（日线通道暂忙）`);
+          showToast(`${sym} 实时行情已更新`);
         }
         const nextSig = getRenderSig(sym);
         if (!silent || nextSig !== lastRenderSig) {
