@@ -67,7 +67,7 @@
         </button>
         <label class="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/90 px-2 py-2 text-xs font-medium text-slate-200 active:scale-[0.97]">
           <input id="autoRefreshToggle" type="checkbox" class="h-4 w-4 rounded border-slate-600 bg-slate-700 text-blue-500 focus:ring-0" />
-          <span>30s监测</span>
+          <span>1s实时</span>
         </label>
         <label class="flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-slate-700 bg-slate-800/90 px-2 py-2 text-xs font-medium text-slate-200 active:scale-[0.97]">
           <span>导入CSV</span>
@@ -384,6 +384,25 @@
           if (cachedBar) {
             const bar = JSON.parse(cachedBar);
             if (bar && bar.d && bar.c) applyLiveBar(bar, sym);
+          }
+        }
+        const todayEtInit = toEtDateStr();
+        const nowPartsInit = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false
+        }).formatToParts(new Date());
+        const pmInit = Object.fromEntries(nowPartsInit.map(p => [p.type, p.value]));
+        const minsInit = (parseInt(pmInit.hour, 10) % 24) * 60 + parseInt(pmInit.minute, 10);
+        const isWkInit = !['Sat', 'Sun'].includes(pmInit.weekday);
+        const curExtSess = (isWkInit && minsInit >= 240 && minsInit < 570) ? '盘前' : ((isWkInit && minsInit >= 960 && minsInit < 1200) ? '盘后' : '');
+        if (curExtSess) {
+          for (const sym of ['QQQ', 'SPY', 'SOXX']) {
+            const rawExt = localStorage.getItem(`qqq_ext_quote_${sym}`);
+            if (rawExt) {
+              const parsed = JSON.parse(rawExt);
+              if (parsed && parsed.date === todayEtInit && parsed.label === curExtSess && parsed.price > 0) {
+                state.extQuote[sym] = parsed;
+              }
+            }
           }
         }
         const curLen = state.series[state.symbol].length;
@@ -1745,9 +1764,44 @@
       showToast(`已清除 ${sym} 本地增量缓存，恢复至内置基准数据`);
     });
 
+    async function fetchWithTimeout(url, ms = 5000) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), ms);
+      try {
+        return await fetch(url, { cache: 'no-store', signal: ctrl.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function fetchYahooJson(pathAndQuery) {
+      const targets = [
+        `https://query1.finance.yahoo.com${pathAndQuery}`,
+        `https://query2.finance.yahoo.com${pathAndQuery}`
+      ];
+      const builders = [
+        (t) => ({ url: `https://api.allorigins.win/raw?url=${encodeURIComponent(t)}`, wrap: false }),
+        (t) => ({ url: `https://api.allorigins.win/get?url=${encodeURIComponent(t)}`, wrap: true }),
+        (t) => ({ url: `https://corsproxy.io/?${encodeURIComponent(t)}`, wrap: false })
+      ];
+      for (const b of builders) {
+        for (const t of targets) {
+          try {
+            const { url, wrap } = b(t);
+            const resp = await fetchWithTimeout(url, 5000);
+            if (!resp.ok) continue;
+            const json = await resp.json();
+            const payload = wrap ? JSON.parse(json.contents) : json;
+            if (payload?.chart?.result?.[0]) return payload;
+          } catch (_) {}
+        }
+      }
+      throw new Error('All Yahoo proxy channels timed out or failed');
+    }
+
     async function fetchFinnhubQuote(token, sym = state.symbol) {
       const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(sym)}&token=${encodeURIComponent(token)}`;
-      const resp = await fetch(url, { cache: 'no-store' });
+      const resp = await fetchWithTimeout(url, 5000);
       if (!resp.ok) throw new Error('Finnhub HTTP ' + resp.status);
       const q = await resp.json();
       if (!q || !q.c || q.c <= 0) throw new Error('Invalid Finnhub quote');
@@ -1763,59 +1817,69 @@
       try { localStorage.setItem(`qqq_last_live_bar_${sym}`, JSON.stringify(bar)); } catch (_) {}
     }
 
-    async function fetchYahooExtended(sym = state.symbol) {
-      const target = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1m&includePrePost=true`;
-      const url = `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`;
-      const resp = await fetch(url, { cache: 'no-store' });
-      if (!resp.ok) return null;
-      const json = await resp.json();
-      const res = json?.chart?.result?.[0];
-      if (!res) return null;
-      const ts = res.timestamp || [];
-      const closes = res.indicators?.quote?.[0]?.close || [];
-      const meta = res.meta || {};
-      let lastPrice = null;
-      const todayEt = toEtDateStr();
-      for (let i = closes.length - 1; i >= 0; i--) {
-        if (closes[i] != null && closes[i] > 0 && ts[i] && toEtDateStr(ts[i]) === todayEt) {
-          lastPrice = closes[i];
-          break;
-        }
-      }
-      const regClose = meta.regularMarketPrice || state.series[sym][state.series[sym].length - 1].c;
-      const nowParts = new Intl.DateTimeFormat('en-US', {
+    function getEtParts(unixSeconds) {
+      const dt = unixSeconds ? new Date(unixSeconds * 1000) : new Date();
+      const parts = new Intl.DateTimeFormat('en-US', {
         timeZone: 'America/New_York',
         weekday: 'short',
         hour: '2-digit',
         minute: '2-digit',
         hour12: false
-      }).formatToParts(new Date());
-      const pm = Object.fromEntries(nowParts.map(p => [p.type, p.value]));
+      }).formatToParts(dt);
+      const pm = Object.fromEntries(parts.map(p => [p.type, p.value]));
       const mins = (parseInt(pm.hour, 10) % 24) * 60 + parseInt(pm.minute, 10);
-      const isWeekday = !['Sat', 'Sun'].includes(pm.weekday);
-      if (isWeekday && mins >= 240 && mins < 570) {
+      return { weekday: pm.weekday, mins, date: toEtDateStr(unixSeconds) };
+    }
+
+    async function fetchYahooExtended(sym = state.symbol) {
+      const nowEt = getEtParts();
+      const isWeekday = !['Sat', 'Sun'].includes(nowEt.weekday);
+      const inPre = isWeekday && nowEt.mins >= 240 && nowEt.mins < 570;
+      const inPost = isWeekday && nowEt.mins >= 960 && nowEt.mins < 1200;
+
+      if (!inPre && !inPost) {
+        state.extQuote[sym] = null;
+        return;
+      }
+
+      const json = await fetchYahooJson(`/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1m&includePrePost=true`);
+      const res = json?.chart?.result?.[0];
+      if (!res) return;
+      const ts = res.timestamp || [];
+      const closes = res.indicators?.quote?.[0]?.close || [];
+      const meta = res.meta || {};
+      let lastPrice = null;
+      for (let i = closes.length - 1; i >= 0; i--) {
+        if (closes[i] != null && closes[i] > 0 && ts[i]) {
+          const bp = getEtParts(ts[i]);
+          if (bp.date === nowEt.date && ((inPre && bp.mins < 570) || (inPost && bp.mins >= 960))) {
+            lastPrice = closes[i];
+            break;
+          }
+        }
+      }
+      const regClose = meta.regularMarketPrice || meta.chartPreviousClose || state.series[sym][state.series[sym].length - 1].c;
+      if (inPre) {
         const p = meta.preMarketPrice || lastPrice;
         if (p && regClose) {
-          state.extQuote[sym] = { label: '盘前', price: Number(p), pct: ((p / regClose) - 1) * 100 };
-          return;
+          const q = { label: '盘前', date: nowEt.date, price: Number(p), pct: ((p / regClose) - 1) * 100 };
+          state.extQuote[sym] = q;
+          try { localStorage.setItem(`qqq_ext_quote_${sym}`, JSON.stringify(q)); } catch (_) {}
         }
+        return;
       }
-      if (isWeekday && mins >= 960 && mins < 1200) {
+      if (inPost) {
         const p = meta.postMarketPrice || lastPrice;
         if (p && regClose) {
-          state.extQuote[sym] = { label: '盘后', price: Number(p), pct: ((p / regClose) - 1) * 100 };
-          return;
+          const q = { label: '盘后', date: nowEt.date, price: Number(p), pct: ((p / regClose) - 1) * 100 };
+          state.extQuote[sym] = q;
+          try { localStorage.setItem(`qqq_ext_quote_${sym}`, JSON.stringify(q)); } catch (_) {}
         }
       }
-      state.extQuote[sym] = null;
     }
 
     async function fetchYahooViaProxy(sym = state.symbol) {
-      const target = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1y&interval=1d`;
-      const url = `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`;
-      const resp = await fetch(url, { cache: 'no-store' });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      const json = await resp.json();
+      const json = await fetchYahooJson(`/v8/finance/chart/${encodeURIComponent(sym)}?range=1y&interval=1d`);
       const res = json?.chart?.result?.[0];
       if (!res) throw new Error('Invalid payload');
       const ts = res.timestamp || [];
@@ -1861,31 +1925,72 @@
     }
 
     let isRefreshingLive = false;
+    let manualToastPending = false;
+    let lastRenderSig = '';
+    let lastPfSyncMs = 0;
+
+    function getRenderSig(sym) {
+      const s = state.series[sym];
+      const b = s[s.length - 1];
+      const eq = state.extQuote[sym];
+      return `${sym}|${s.length}|${b.d}|${b.c}|${eq ? `${eq.label}:${eq.price.toFixed(2)}` : 'none'}|${state.page}`;
+    }
 
     async function refreshLive(silent = false) {
-      if (isRefreshingLive) return;
+      if (!silent) manualToastPending = true;
+      if (isRefreshingLive) {
+        if (!silent) showToast('正在同步最新行情，请稍候...');
+        return;
+      }
       isRefreshingLive = true;
       const sym = state.symbol;
       const btn = document.getElementById('btnFetchLive');
-      btn.disabled = true;
-      if (!silent) btn.textContent = '刷新中...';
+      if (!silent) {
+        btn.disabled = true;
+        btn.textContent = '刷新中...';
+      }
       try {
+        let primaryOk = false;
+        let extOk = false;
         if (state.page === 'portfolio') {
-          await syncAllPortfolioSymbols();
+          const nowMs = Date.now();
+          if (!silent || nowMs - lastPfSyncMs >= 10000) {
+            await syncAllPortfolioSymbols();
+            lastPfSyncMs = nowMs;
+          }
+          primaryOk = true;
         } else {
-          if (state.finnhubKey) await fetchFinnhubQuote(state.finnhubKey, sym);
-          else await fetchYahooViaProxy(sym);
-          try { await fetchYahooExtended(sym); } catch (_) {}
+          const etNow = getEtParts();
+          const isWk = !['Sat', 'Sun'].includes(etNow.weekday);
+          const inExt = isWk && ((etNow.mins >= 240 && etNow.mins < 570) || (etNow.mins >= 960 && etNow.mins < 1200));
+          const tasks = await Promise.allSettled([
+            state.finnhubKey ? fetchFinnhubQuote(state.finnhubKey, sym) : fetchYahooViaProxy(sym),
+            inExt ? fetchYahooExtended(sym) : Promise.resolve((state.extQuote[sym] = null))
+          ]);
+          primaryOk = tasks[0].status === 'fulfilled';
+          extOk = tasks[1].status === 'fulfilled';
+          if (!primaryOk && !extOk) throw new Error('All quote sources failed');
         }
         const now = new Date().toLocaleTimeString('zh-CN', { hour12: false });
         state.syncText[sym] = `${sym} 实时行情已同步（${now}）`;
-        if (!silent) showToast(`${sym} 实时行情已更新`);
-        renderAll();
+        const statusEl = document.getElementById('dataSourceStatus');
+        if (statusEl) statusEl.textContent = state.syncText[sym];
+        if (!silent || manualToastPending) {
+          showToast(primaryOk ? `${sym} 实时行情已更新` : `${sym} 盘前/盘后已更新（日线通道暂忙）`);
+        }
+        const nextSig = getRenderSig(sym);
+        if (!silent || nextSig !== lastRenderSig) {
+          lastRenderSig = nextSig;
+          renderAll();
+        }
         checkSignalsAndAlert(sym);
       } catch (err) {
-        if (!silent) showToast('实时接口暂不可达，请检查网络或 Finnhub Token，当前保留本地数据', true);
+        if (!silent || manualToastPending) {
+          showToast('实时接口暂不可达（公共代理超时），当前保留本地数据', true);
+        }
       } finally {
         isRefreshingLive = false;
+        manualToastPending = false;
         btn.disabled = false;
         btn.textContent = '刷新行情';
       }
@@ -1902,7 +2007,7 @@
       }
       if (enabled) {
         refreshLive(true);
-        state.autoTimer = setInterval(() => refreshLive(true), 30000);
+        state.autoTimer = setInterval(() => refreshLive(true), 1000);
       }
     }
 
