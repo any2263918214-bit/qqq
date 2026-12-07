@@ -1828,13 +1828,15 @@
       const t1 = `https://query1.finance.yahoo.com${pathAndQuery}`;
       const t2 = `https://query2.finance.yahoo.com${pathAndQuery}`;
       if (state.customProxyUrl) {
-        try {
-          const resp = await fetchWithTimeout(`${state.customProxyUrl}?url=${encodeURIComponent(t1)}`, 4000);
-          if (resp.ok) {
-            const payload = await resp.json();
-            if (payload?.chart?.result?.[0]) return payload;
-          }
-        } catch (_) {}
+        for (const t of [t1, t2]) {
+          try {
+            const resp = await fetchWithTimeout(`${state.customProxyUrl}?url=${encodeURIComponent(t)}`, 4000);
+            if (resp.ok) {
+              const payload = await resp.json();
+              if (payload?.chart?.result?.[0]) return payload;
+            }
+          } catch (_) {}
+        }
       }
       const attempts = [
         { url: `https://api.allorigins.win/raw?url=${encodeURIComponent(t1)}`, wrap: false },
@@ -1962,7 +1964,7 @@
       const resp = await fetchWithTimeout(url, 5000);
       if (!resp.ok) throw new Error('Finnhub HTTP ' + resp.status);
       const q = await resp.json();
-      if (!q || !q.c || q.c <= 0) throw new Error('Invalid Finnhub quote');
+      if (!q || !q.c || q.c <= 0 || !q.t) throw new Error('Invalid Finnhub quote');
       const quoteDate = toEtDateStr(q.t);
       const bar = { d: quoteDate, o: Number((q.o || q.c).toFixed(2)), h: Number((q.h || q.c).toFixed(2)), l: Number((q.l || q.c).toFixed(2)), c: Number(q.c.toFixed(2)) };
       const curSeries = state.series[sym];
@@ -1971,7 +1973,7 @@
       if (dayGap >= 2) {
         try { await fetchYahooViaProxy(sym); } catch (_) {}
       }
-      fhWsRegClose[sym] = q.pc || bar.c;
+      fhWsRegClose[sym] = bar.c;
       applyLiveBar(bar, sym);
       try { localStorage.setItem(`qqq_last_live_bar_${sym}`, JSON.stringify(bar)); } catch (_) {}
     }
@@ -2017,7 +2019,7 @@
           }
         }
       }
-      const regClose = meta.regularMarketPrice || meta.chartPreviousClose || state.series[sym][state.series[sym].length - 1].c;
+      const regClose = meta.regularMarketPrice || state.series[sym][state.series[sym].length - 1].c || meta.chartPreviousClose;
       if (inPre) {
         const p = meta.preMarketPrice || lastPrice;
         if (p && regClose) {
@@ -2087,6 +2089,8 @@
     let manualToastPending = false;
     let lastRenderSig = '';
     let lastPfSyncMs = 0;
+    const lastDailySyncMs = { QQQ: 0, SPY: 0, SOXX: 0 };
+    const lastYhReconcileMs = { QQQ: 0, SPY: 0, SOXX: 0 };
 
     function getRenderSig(sym) {
       const s = state.series[sym];
@@ -2121,13 +2125,35 @@
         } else {
           const etNow = getEtParts();
           const isWk = !['Sat', 'Sun'].includes(etNow.weekday);
+          const inReg = isWk && etNow.mins >= 570 && etNow.mins < 960;
           const inExt = isWk && ((etNow.mins >= 240 && etNow.mins < 570) || (etNow.mins >= 960 && etNow.mins < 1200));
+          const nowMs = Date.now();
+          const needDaily = !silent || inReg || (nowMs - lastDailySyncMs[sym] >= 60000);
+
+          if (silent && !inReg && !inExt && !needDaily) {
+            return;
+          }
+
+          const primaryPromise = needDaily
+            ? (async () => {
+                if (state.finnhubKey) {
+                  await fetchFinnhubQuote(state.finnhubKey, sym);
+                  if (!silent || nowMs - lastYhReconcileMs[sym] >= 900000) {
+                    try { await fetchYahooViaProxy(sym); lastYhReconcileMs[sym] = nowMs; } catch (_) {}
+                  }
+                } else {
+                  await fetchYahooViaProxy(sym);
+                }
+                lastDailySyncMs[sym] = nowMs;
+              })()
+            : Promise.resolve();
+
           const tasks = await Promise.allSettled([
-            state.finnhubKey ? fetchFinnhubQuote(state.finnhubKey, sym) : fetchYahooViaProxy(sym),
+            primaryPromise,
             inExt ? fetchYahooExtended(sym) : Promise.resolve((state.extQuote[sym] = null))
           ]);
-          primaryOk = tasks[0].status === 'fulfilled';
-          extOk = tasks[1].status === 'fulfilled';
+          primaryOk = needDaily && tasks[0].status === 'fulfilled';
+          extOk = inExt && tasks[1].status === 'fulfilled';
           if (!primaryOk && !extOk) throw new Error('All quote sources failed');
         }
         const now = new Date().toLocaleTimeString('zh-CN', { hour12: false });
