@@ -955,18 +955,13 @@
 <!--SPLIT-->
         <!-- K-Line Interactive Toolbar (Mobile-Optimized 2-Row) -->
         <div class="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-[11px] text-slate-400">
-          <div class="grid grid-cols-5 gap-1.5 sm:flex sm:items-center sm:gap-1">
+          <div class="grid grid-cols-4 gap-1.5 sm:flex sm:items-center sm:gap-1">
             ${['6M', '1Y', '3Y', 'MAX'].map(rg => `
               <button type="button" data-range="${rg}" class="range-btn min-h-[36px] rounded-lg px-2 py-1 font-medium transition active:scale-[0.97] ${state.range === rg ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">${rg}</button>
             `).join('')}
-            <button type="button" class="scale-btn min-h-[36px] rounded-lg border border-slate-700 px-2 py-1 font-medium active:scale-[0.97] ${state.logScale ? 'bg-slate-700 text-amber-300' : 'bg-slate-800 text-slate-300'}">${state.logScale ? '对数' : '线性'}</button>
           </div>
           <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5">
-              <button type="button" data-zoom="in" class="zoom-btn min-h-[36px] min-w-[38px] rounded-lg bg-slate-800 px-2.5 py-1 font-bold text-slate-200 hover:bg-slate-700 active:scale-[0.97]">＋</button>
-              <button type="button" data-zoom="out" class="zoom-btn min-h-[36px] min-w-[38px] rounded-lg bg-slate-800 px-2.5 py-1 font-bold text-slate-200 hover:bg-slate-700 active:scale-[0.97]">－</button>
-              <button type="button" data-zoom="latest" class="zoom-btn min-h-[36px] rounded-lg bg-slate-800 px-3 py-1 font-medium text-blue-300 hover:bg-slate-700 active:scale-[0.97]">最新</button>
-            </div>
+            <button type="button" data-zoom="latest" class="zoom-btn min-h-[36px] shrink-0 rounded-lg bg-slate-800 px-3 py-1 font-medium text-blue-300 hover:bg-slate-700 active:scale-[0.97]">最新</button>
             <span id="viewWindow-QQQ" class="text-[10px] text-slate-500 tabular-nums text-right"></span>
           </div>
         </div>
@@ -979,10 +974,14 @@
           </div>
         </div>
 
+        <!-- Docked K-Line Inspection Bar (Above Canvas, Never Blocks Chart) -->
+        <div id="tooltip-QQQ" class="mb-1.5 flex min-h-[30px] flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-slate-800/90 bg-slate-950/80 px-3 py-1.5 text-[11px] leading-tight text-slate-200 tabular-nums">
+          <span class="text-[10px] text-slate-500">悬停或长按 K 线查看收盘价、涨跌幅、MA150 与 RSI14</span>
+        </div>
+
         <!-- Touch-Enabled Candlestick K-Line Canvas -->
         <div class="relative h-56 sm:h-72 w-full rounded-t-xl border border-slate-800/80 bg-slate-950/80 overflow-hidden select-none">
           <canvas id="kline-QQQ" style="touch-action: none;" class="block h-full w-full cursor-grab active:cursor-grabbing"></canvas>
-          <div id="tooltip-QQQ" class="pointer-events-none absolute top-1.5 left-1.5 right-1.5 hidden flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg border border-slate-700/90 bg-slate-900/95 px-2.5 py-1 text-[10px] leading-tight text-slate-200 shadow-lg tabular-nums"></div>
         </div>
         <!-- Synced RSI(14) Sub-Chart -->
         <div class="relative h-20 sm:h-24 w-full rounded-b-xl border-x border-b border-slate-800/80 bg-slate-950/90 overflow-hidden select-none mb-4">
@@ -1017,13 +1016,6 @@
         const on = b.dataset.range === state.range;
         b.className = b.className.replace(act, '').replace(inact, '').replace(/\s+/g, ' ').trim() + ' ' + (on ? act : inact);
       });
-      const sb = document.querySelector('#card-QQQ .scale-btn');
-      if (sb) {
-        const on = !!state.logScale;
-        const a = 'bg-slate-700 text-amber-300', i = 'bg-slate-800 text-slate-300';
-        sb.className = sb.className.replace(a, '').replace(i, '').replace(/\s+/g, ' ').trim() + ' ' + (on ? a : i);
-        sb.textContent = on ? '对数' : '线性';
-      }
     }
 
     function clampView(seriesLen) {
@@ -1196,9 +1188,24 @@
 
       drawRsiChart(series, rsi14, intervals);
 
+      const formatKlineTipHtml = (idx, prefix = '') => {
+        const bar = series[idx];
+        const m = ma150[idx];
+        const r = rsi14[idx];
+        const prevC = idx > 0 ? series[idx - 1].c : 0;
+        const chg = prevC > 0 ? ((bar.c / prevC) - 1) * 100 : null;
+        const chgHtml = chg === null
+          ? ''
+          : `<span class="rounded px-1.5 py-0.5 text-[10px] font-semibold ${chg >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</span>`;
+        const rsiCls = (r !== null && r < 30) ? 'text-amber-300 font-semibold' : 'text-slate-100 font-medium';
+        return `<div class="flex items-center gap-2"><span class="font-semibold text-slate-300">${prefix}${bar.d}</span><strong class="text-xs text-white">$${bar.c.toFixed(2)}</strong>${chgHtml}</div><div class="flex items-center gap-2.5 text-[10px] text-slate-400"><span>MA150 <strong class="text-amber-300 font-medium">${m ? '$' + m.toFixed(2) : '-'}</strong></span><span>RSI14 <strong class="${rsiCls}">${r !== null ? r.toFixed(1) : '-'}</strong></span></div>`;
+      };
+
       const hideTip = () => {
         const tip = document.getElementById('tooltip-QQQ');
-        if (tip) { tip.classList.add('hidden'); tip.classList.remove('flex'); }
+        if (tip) {
+          tip.innerHTML = '<span class="text-[10px] text-slate-500">悬停或长按 K 线查看收盘价、涨跌幅、MA150 与 RSI14</span>';
+        }
       };
 
       const showTipAt = (clientX) => {
@@ -1209,14 +1216,9 @@
           state.hoverIdx = idx;
           drawKlineChart(series, ma150, rsi14);
         }
-        const bar = series[idx];
-        const m = ma150[idx];
-        const r = rsi14[idx];
         const tip = document.getElementById('tooltip-QQQ');
         if (tip) {
-          tip.innerHTML = `<span class="font-semibold text-white">${bar.d}</span><span>O:${bar.o.toFixed(1)} H:${bar.h.toFixed(1)} L:${bar.l.toFixed(1)} C:<strong class="text-white">${bar.c.toFixed(2)}</strong></span><span>MA:${m ? m.toFixed(1) : '-'} · RSI:${r ? r.toFixed(1) : '-'}</span>${state.touch.crosshair ? '<span class="text-blue-300">· 查价中(轻点退出)</span>' : ''}`;
-          tip.classList.remove('hidden');
-          tip.classList.add('flex');
+          tip.innerHTML = formatKlineTipHtml(idx);
         }
       };
 
@@ -1449,7 +1451,13 @@
       const r = rsi14[buyIdx];
       const tip = document.getElementById('tooltip-QQQ');
       if (tip && bar) {
-        tip.innerHTML = `<span class="font-semibold text-white">建仓 ${bar.d}</span><span>O:${bar.o.toFixed(1)} H:${bar.h.toFixed(1)} L:${bar.l.toFixed(1)} C:<strong class="text-white">${bar.c.toFixed(2)}</strong></span><span>MA:${m ? m.toFixed(1) : '-'} · RSI:${r ? r.toFixed(1) : '-'}</span>`;
+        const prevC = buyIdx > 0 ? series[buyIdx - 1].c : 0;
+        const chg = prevC > 0 ? ((bar.c / prevC) - 1) * 100 : null;
+        const chgHtml = chg === null
+          ? ''
+          : `<span class="rounded px-1.5 py-0.5 text-[10px] font-semibold ${chg >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</span>`;
+        const rsiCls = (r !== null && r < 30) ? 'text-amber-300 font-semibold' : 'text-slate-100 font-medium';
+        tip.innerHTML = `<div class="flex items-center gap-2"><span class="font-semibold text-emerald-300">建仓 ${bar.d}</span><strong class="text-xs text-white">$${bar.c.toFixed(2)}</strong>${chgHtml}</div><div class="flex items-center gap-2.5 text-[10px] text-slate-400"><span>MA150 <strong class="text-amber-300 font-medium">${m ? '$' + m.toFixed(2) : '-'}</strong></span><span>RSI14 <strong class="${rsiCls}">${r !== null ? r.toFixed(1) : '-'}</strong></span></div>`;
         tip.classList.remove('hidden');
         tip.classList.add('flex');
       }
@@ -1891,13 +1899,8 @@
         state.range = rg;
         state.view.end = series.length - 1;
         state.view.start = Math.max(150, series.length - (map[rg] || series.length));
-        if (rg === 'MAX') state.logScale = true;
         renderCard();
         return;
-      }
-      if (e.target.closest('.scale-btn')) {
-        state.logScale = !state.logScale;
-        renderCard();
       }
     });
 
