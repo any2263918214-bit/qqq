@@ -330,14 +330,14 @@
       } catch (_) {}
     }
 
-    function syncTokenUI() {
+    function syncTokenUI(collapse = false) {
       const hasKey = !!state.finnhubKey;
       const saved = document.getElementById('keySavedBadge');
       const unset = document.getElementById('keyUnsetBadge');
       const details = document.getElementById('tokenDetails');
       if (saved) saved.classList.toggle('hidden', !hasKey);
       if (unset) unset.classList.toggle('hidden', hasKey);
-      if (details && hasKey) details.removeAttribute('open');
+      if (details && hasKey && collapse) details.removeAttribute('open');
     }
 
     function persistKey(val) {
@@ -354,7 +354,7 @@
           state.finnhubKey = k;
           document.getElementById('finnhubKeyInput').value = k;
         }
-        syncTokenUI();
+        syncTokenUI(true);
         const savedSym = localStorage.getItem('qqq_active_symbol');
         state.symbol = 'QQQ';
         const auto = localStorage.getItem('qqq_auto_refresh');
@@ -396,7 +396,7 @@
           if (val && !state.finnhubKey) {
             state.finnhubKey = val;
             document.getElementById('finnhubKeyInput').value = val;
-            syncTokenUI();
+            syncTokenUI(true);
             try { localStorage.setItem('qqq_finnhub_key', val); } catch (_) {}
             if (state.autoRefresh) refreshLive(true);
           }
@@ -779,9 +779,11 @@
         }
       } else if (isHold && scan.entryType === 'left' && idx < scan.buyIdx + 2) {
         ev.label = `继续持仓（左侧抄底 T+${idx - scan.buyIdx}，至少持有至 T+2）`;
+        ev.badgeClass = 'bg-blue-500/15 text-blue-300 border-blue-500/40';
       }
+      const lockedLeft = isHold && scan.entryType === 'left' && scan.buyIdx !== null && idx < scan.buyIdx + 2;
 
-      container.innerHTML = `
+      const fullHtml = `
         <div class="flex items-start justify-between gap-2 mb-3">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-1.5">
@@ -864,12 +866,13 @@
             ${condRow(ev.condSlopeUp, `右侧③ MA150斜率向上 ($${ev.mT.toFixed(2)} > $${ev.mT1.toFixed(2)})`)}
             ${condRow(ev.condLeftBuy, `左侧抄底 T日RSI(14) (${ev.rT.toFixed(2)}) < 30`)}
           ` : `
-            <div class="text-[11px] font-semibold text-slate-400 mb-1">离场条件实时检测（当前持仓，需同时满足）</div>
+            <div class="text-[11px] font-semibold text-slate-400 mb-1">离场条件实时检测（当前持仓，需同时满足）${lockedLeft ? '（T+2 锁定中，暂不执行卖出）' : ''}</div>
             ${condRow(ev.condBelow2, `卖出① 连续两日收盘 < MA150 (T: $${ev.cT.toFixed(2)} vs $${ev.mT.toFixed(2)})`)}
             ${condRow(ev.condRsiExit, `卖出② T日RSI(14) (${ev.rT.toFixed(2)}) > 30`)}
           `}
         </div>
 
+<!--SPLIT-->
         <!-- K-Line Interactive Toolbar (Mobile-Optimized 2-Row) -->
         <div class="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-[11px] text-slate-400">
           <div class="grid grid-cols-5 gap-1.5 sm:flex sm:items-center sm:gap-1">
@@ -907,6 +910,7 @@
           <div class="pointer-events-none absolute top-1 left-2 text-[10px] text-slate-400">RSI(14) 副图 · <span class="text-amber-400">30 超卖线</span></div>
         </div>
 
+<!--SPLIT-->
         <!-- Exact Target Price Calculator -->
         <div class="mb-4 rounded-xl border border-blue-500/25 bg-blue-950/20 p-3">
           <div class="mb-2 flex items-center justify-between gap-2">
@@ -923,7 +927,7 @@
             <div class="flex items-center justify-between sm:block rounded-lg bg-slate-900/80 px-3 py-2 sm:p-2 border border-slate-800">
               <div>
                 <div class="text-[11px] sm:text-[10px] font-medium text-amber-400">左侧抄底 (RSI&lt;30)</div>
-                <div class="text-[10px] text-slate-400">${tp.rsiPrev < 30 ? '已处于超卖区' : `需跌 ${(((tp.rsi30Price / tp.cPrev) - 1) * 100).toFixed(1)}%`}</div>
+                <div class="text-[10px] text-slate-400">${tp.rsiPrev < 30 ? '已超卖 · 收盘低于此价仍满足' : `需跌 ${Math.abs(((tp.rsi30Price / tp.cPrev) - 1) * 100).toFixed(1)}%`}</div>
               </div>
               <div class="sm:mt-0.5 text-sm sm:text-xs font-bold text-white">$${tp.rsi30Price.toFixed(2)}</div>
             </div>
@@ -939,7 +943,39 @@
 
       `;
 
+      const parts = fullHtml.split('<!--SPLIT-->');
+      let top = container.querySelector(':scope > .card-top');
+      let chartBox = container.querySelector(':scope > .card-chart');
+      let bottom = container.querySelector(':scope > .card-bottom');
+      if (!top || !chartBox || !bottom) {
+        container.innerHTML = '<div class="card-top"></div><div class="card-chart"></div><div class="card-bottom"></div>';
+        top = container.querySelector('.card-top');
+        chartBox = container.querySelector('.card-chart');
+        bottom = container.querySelector('.card-bottom');
+      }
+      top.innerHTML = parts[0];
+      bottom.innerHTML = parts[2];
+      // 图表区只构建一次，避免实时推送时重建 canvas 导致闪烁/丢失手势状态
+      if (!chartBox.querySelector('#kline-QQQ')) chartBox.innerHTML = parts[1];
+      syncChartToolbar();
+
       drawKlineChart(series, ma150, rsi14);
+    }
+
+    function syncChartToolbar() {
+      const act = 'bg-blue-600 text-white';
+      const inact = 'bg-slate-800 text-slate-300 hover:bg-slate-700';
+      document.querySelectorAll('#card-QQQ .range-btn').forEach(b => {
+        const on = b.dataset.range === state.range;
+        b.className = b.className.replace(act, '').replace(inact, '').replace(/\s+/g, ' ').trim() + ' ' + (on ? act : inact);
+      });
+      const sb = document.querySelector('#card-QQQ .scale-btn');
+      if (sb) {
+        const on = !!state.logScale;
+        const a = 'bg-slate-700 text-amber-300', i = 'bg-slate-800 text-slate-300';
+        sb.className = sb.className.replace(a, '').replace(i, '').replace(/\s+/g, ' ').trim() + ' ' + (on ? a : i);
+        sb.textContent = on ? '对数' : '线性';
+      }
     }
 
     function clampView(seriesLen) {
@@ -1475,28 +1511,34 @@
       let bh = 1.0;
 
       const yearMap = new Map();
-      let curYear = series[0].d.slice(0, 4);
+      // 与回测页同口径：从第 150 根（首根有 MA150 的 K 线）开始计起
+      const S = Math.min(150, series.length - 1);
+      let curYear = series[S].d.slice(0, 4);
       let yearStartEq = 1.0;
       let yearStartBh = 1.0;
 
-      for (let i = 1; i < series.length; i++) {
-        const y = series[i].d.slice(0, 4);
-        if (y !== curYear) {
-          yearMap.set(curYear, {
-            year: curYear,
-            stratRet: (eq / yearStartEq - 1) * 100,
-            bhRet: (bh / yearStartBh - 1) * 100
-          });
-          curYear = y;
-          yearStartEq = eq;
-          yearStartBh = bh;
+      for (let i = S; i < series.length; i++) {
+        if (i > S) {
+          const y = series[i].d.slice(0, 4);
+          if (y !== curYear) {
+            yearMap.set(curYear, {
+              year: curYear,
+              stratRet: (eq / yearStartEq - 1) * 100,
+              bhRet: (bh / yearStartBh - 1) * 100
+            });
+            curYear = y;
+            yearStartEq = eq;
+            yearStartBh = bh;
+          }
+
+          const dailyFactor = series[i].c / series[i - 1].c;
+          bh *= dailyFactor;
+          if (simHold) eq *= dailyFactor;
         }
 
-        const dailyFactor = series[i].c / series[i - 1].c;
-        bh *= dailyFactor;
-        if (simHold) eq *= dailyFactor;
-
-        if (i >= 150) {
+        // 盘中未确认的最后一根 K 线不执行信号（15:55 ET 之后才确认）
+        const unconfirmedLast = (i === series.length - 1 && !isSignalConfirmWindow(series[i].d));
+        if (i >= 150 && !unconfirmedLast) {
           const res = evaluateAt(series, ma150, rsi14, i, simHold);
           if (res) {
             if (!simHold && res.signal.startsWith('BUY')) {
@@ -1519,7 +1561,7 @@
         bhRet: (bh / yearStartBh - 1) * 100
       });
 
-      const firstD = series[0].d.slice(0, 10);
+      const firstD = series[S].d.slice(0, 10);
       const lastD = series[series.length - 1].d.slice(0, 10);
       const yearsSpan = Math.max(1 / 365.2425, (new Date(lastD) - new Date(firstD)) / (365.2425 * 86400000));
       const stratCagr = (Math.pow(eq, 1 / yearsSpan) - 1) * 100;
@@ -1620,12 +1662,17 @@
       }).join('');
     }
 
-    function renderAll() {
+    let lastHeavyRenderMs = 0;
+    function renderAll(force = true) {
       renderSymbolHeader();
       renderCacheStatus();
       renderCard();
-      renderLogs();
-      renderAnnualCalendar();
+      const nowMs = Date.now();
+      if (force || nowMs - lastHeavyRenderMs > 5000) {
+        lastHeavyRenderMs = nowMs;
+        renderLogs();
+        renderAnnualCalendar();
+      }
       if (state.page === 'portfolio') {
         syncPortfolioInputsToDOM();
         renderPortfolio();
@@ -1676,6 +1723,7 @@
     keyInput.addEventListener('input', () => persistKey(keyInput.value.trim()));
     document.getElementById('btnSaveKey').addEventListener('click', () => {
       persistKey(keyInput.value.trim());
+      syncTokenUI(true);
       connectFinnhubWs();
       if (state.finnhubKey) refreshLive(true);
       showToast(state.finnhubKey ? 'Token 已永久保存，已开启实时推流' : '已清除 Token');
@@ -1740,6 +1788,7 @@
     let fhWs = null;
     let fhWsTimer = null;
     let fhWsRenderPending = false;
+    let fhWsRetry = 0;
 
     function scheduleWsRender() {
       if (fhWsRenderPending) return;
@@ -1749,7 +1798,7 @@
         const nextSig = getRenderSig(state.symbol);
         if (nextSig !== lastRenderSig) {
           lastRenderSig = nextSig;
-          renderAll();
+          renderAll(false);
         }
         checkSignalsAndAlert(state.symbol);
       }, 250);
@@ -1788,7 +1837,8 @@
       }
     }
 
-    function connectFinnhubWs() {
+    function connectFinnhubWs(isRetry = false) {
+      if (!isRetry) fhWsRetry = 0;
       if (fhWsTimer) { clearTimeout(fhWsTimer); fhWsTimer = null; }
       if (fhWs) {
         try { fhWs.onclose = null; fhWs.close(); } catch (_) {}
@@ -1803,6 +1853,7 @@
           });
         };
         fhWs.onmessage = (evt) => {
+          fhWsRetry = 0;
           try {
             const msg = JSON.parse(evt.data);
             if (msg.type === 'trade' && Array.isArray(msg.data)) {
@@ -1820,7 +1871,12 @@
         fhWs.onclose = () => {
           fhWs = null;
           if (state.finnhubKey && state.autoRefresh) {
-            fhWsTimer = setTimeout(connectFinnhubWs, 3000);
+            fhWsRetry++;
+            if (fhWsRetry > 6) {
+              showToast('Finnhub WebSocket 多次连接失败，已停止重连（检查 Token 或网络后可重新保存）', true);
+              return;
+            }
+            fhWsTimer = setTimeout(() => connectFinnhubWs(true), Math.min(60000, 3000 * 2 ** (fhWsRetry - 1)));
           }
         };
       } catch (_) {}
@@ -1837,7 +1893,8 @@
       const curSeries = state.series[sym];
       const lastDate = curSeries[curSeries.length - 1].d;
       const dayGap = (new Date(quoteDate) - new Date(lastDate)) / 86400000;
-      if (dayGap >= 2) {
+      if (dayGap >= 2 && Date.now() - lastYhReconcileMs[sym] > 60000) {
+        lastYhReconcileMs[sym] = Date.now();
         try { await fetchYahooViaProxy(sym); } catch (_) {}
       }
       applyLiveBar(bar, sym);
@@ -1954,7 +2011,11 @@
           const isWk = !['Sat', 'Sun'].includes(etNow.weekday);
           const inReg = isWk && etNow.mins >= 570 && etNow.mins < 960;
           const nowMs = Date.now();
-          const needDaily = !silent || inReg || (nowMs - lastDailySyncMs[sym] >= 60000);
+          const wsOpen = !!(fhWs && fhWs.readyState === 1);
+          let minGap;
+          if (state.finnhubKey) minGap = inReg ? (wsOpen ? 10000 : 3000) : 60000;
+          else minGap = inReg ? 15000 : 60000;
+          const needDaily = !silent || (nowMs - lastDailySyncMs[sym] >= minGap);
 
           if (silent && !needDaily) {
             return;
@@ -1981,10 +2042,11 @@
         const nextSig = getRenderSig(sym);
         if (!silent || nextSig !== lastRenderSig) {
           lastRenderSig = nextSig;
-          renderAll();
+          renderAll(!silent);
         }
         checkSignalsAndAlert(sym);
       } catch (err) {
+        if (silent) lastDailySyncMs[sym] = Date.now(); // 失败退避，避免每秒重试打爆代理
         if (!silent || manualToastPending) {
           showToast('实时接口暂不可达（公共代理超时），当前保留本地数据', true);
         }
@@ -2034,7 +2096,7 @@
       if (!file) return;
       const text = await file.text();
       const lines = text.trim().split(/\r?\n/);
-      if (lines.length < 160) return;
+      if (lines.length < 160) { showToast(`CSV 仅 ${lines.length} 行（至少需要 160 行），未导入`, true); e.target.value = ''; return; }
       const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
       const dIdx = headers.indexOf('date');
       const oIdx = headers.indexOf('open');
@@ -2042,22 +2104,27 @@
       const lIdx = headers.indexOf('low');
       const cIdx = headers.indexOf('close');
       const adjIdx = headers.indexOf('adj close') !== -1 ? headers.indexOf('adj close') : cIdx;
-      if (dIdx === -1 || adjIdx === -1) return;
+      if (dIdx === -1 || adjIdx === -1) { showToast('CSV 缺少 Date / Close 列，未导入', true); e.target.value = ''; return; }
       const rows = [];
       for (let i = 1; i < lines.length; i++) {
         const cols = lines[i].split(',');
         const adj = parseFloat(cols[adjIdx]);
         const cls = cIdx !== -1 ? parseFloat(cols[cIdx]) : adj;
         const fac = (cls && !isNaN(cls)) ? adj / cls : 1;
-        if (cols[dIdx] && !isNaN(adj)) {
-          rows.push({
-            d: cols[dIdx].trim(),
+        const dStr = (cols[dIdx] || '').trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dStr) && Number.isFinite(adj) && adj > 0) {
+          const row = {
+            d: dStr,
             o: Number(((oIdx !== -1 ? parseFloat(cols[oIdx]) : adj) * fac).toFixed(2)),
             h: Number(((hIdx !== -1 ? parseFloat(cols[hIdx]) : adj) * fac).toFixed(2)),
             l: Number(((lIdx !== -1 ? parseFloat(cols[lIdx]) : adj) * fac).toFixed(2)),
             c: Number(adj.toFixed(2))
-          });
+          };
+          if ([row.o, row.h, row.l, row.c].every(Number.isFinite)) rows.push(row);
         }
+      }
+      if (rows.length < 160) {
+        showToast(`CSV 有效行数仅 ${rows.length}（至少需要 160 行），未导入`, true);
       }
       if (rows.length >= 160) {
         rows.sort((a, b) => a.d.localeCompare(b.d));
@@ -2088,7 +2155,7 @@
     });
 
     window.addEventListener('mouseup', () => { state.drag.active = false; });
-    window.addEventListener('resize', () => renderAll());
+    window.addEventListener('resize', () => renderAll(false));
 
     let deferredInstallPrompt = null;
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -2185,7 +2252,9 @@
           prevDateForEq = d;
         }
 
-        const res = evaluateAt(series, ma150, rsi14, i, simHold);
+        // 盘中未确认的最后一根 K 线不执行信号（与信号扫描口径一致）
+        const unconfirmedLast = (i === series.length - 1 && !isSignalConfirmWindow(d));
+        const res = unconfirmedLast ? null : evaluateAt(series, ma150, rsi14, i, simHold);
         if (res) {
           if (!simHold && res.signal.startsWith('BUY')) {
             simHold = true;
