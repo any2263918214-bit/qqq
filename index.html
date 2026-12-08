@@ -34,7 +34,7 @@
     <!-- Top-Level Page Switcher -->
     <nav id="pageNav" class="mb-3 grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-800 bg-slate-900/90 p-1.5">
       <button type="button" data-page="monitor" class="page-tab-btn min-h-[44px] rounded-xl text-xs sm:text-sm font-bold transition bg-blue-600 text-white shadow">实时信号监测</button>
-      <button type="button" data-page="portfolio" class="page-tab-btn min-h-[44px] rounded-xl text-xs sm:text-sm font-bold transition text-slate-400 hover:text-slate-200">组合回测与收益测算</button>
+      <button type="button" data-page="portfolio" class="page-tab-btn min-h-[44px] rounded-xl text-xs sm:text-sm font-bold transition text-slate-400 hover:text-slate-200">QQQ 自定义回测</button>
     </nav>
 
     <div id="page-monitor">
@@ -54,27 +54,23 @@
       <div id="marketStatusBadge" class="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-950/70 px-2.5 py-1 text-[11px] text-slate-300"></div>
       <p id="dataSourceStatus" class="mt-1.5 text-[11px] leading-snug text-slate-400">全历史 6,979 根日线已加载 (1999~2026)</p>
 
-      <!-- Action Toolbar (Touch Friendly >= 44px) -->
-      <div class="mt-3 grid grid-cols-3 gap-2">
-        <button id="btnFetchLive" type="button" class="flex min-h-[44px] items-center justify-center rounded-xl bg-blue-600 px-2.5 py-2 text-xs font-semibold text-white transition hover:bg-blue-500 active:scale-[0.97]">
+      <!-- Action Toolbar (Compact 2-Column) -->
+      <div class="mt-2.5 grid grid-cols-2 gap-2">
+        <button id="btnFetchLive" type="button" class="flex min-h-[44px] items-center justify-center rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-500 active:scale-[0.97]">
           刷新行情
         </button>
-        <label class="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/90 px-2 py-2 text-xs font-medium text-slate-200 active:scale-[0.97]">
+        <label class="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/90 px-3 py-2 text-xs font-medium text-slate-200 active:scale-[0.97]">
           <input id="autoRefreshToggle" type="checkbox" class="h-4 w-4 rounded border-slate-600 bg-slate-700 text-blue-500 focus:ring-0" />
           <span>1s实时</span>
         </label>
-        <label class="flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-slate-700 bg-slate-800/90 px-2 py-2 text-xs font-medium text-slate-200 active:scale-[0.97]">
-          <span>导入CSV</span>
-          <input id="csvUpload" type="file" accept=".csv" class="hidden" />
-        </label>
       </div>
 
-      <!-- Collapsible Persistent Finnhub API Key -->
-      <details id="tokenDetails" open class="mt-2.5 rounded-xl border border-slate-800/80 bg-slate-950/60 px-3 py-2">
+      <!-- Collapsible Settings (Token + CSV + Cache) -->
+      <details id="tokenDetails" open class="mt-2 rounded-xl border border-slate-800/80 bg-slate-950/60 px-3 py-2">
         <summary class="flex cursor-pointer list-none items-center justify-between text-[11px] text-slate-400">
-          <span>Finnhub Token 设置</span>
+          <span>数据源与缓存设置</span>
           <span class="flex items-center gap-1.5">
-            <span id="keySavedBadge" class="text-emerald-400 hidden">已永久保存</span>
+            <span id="keySavedBadge" class="text-emerald-400 hidden">Token已保存</span>
             <span id="keyUnsetBadge" class="text-slate-500">点击配置</span>
           </span>
         </summary>
@@ -82,9 +78,15 @@
           <input id="finnhubKeyInput" type="password" autocomplete="off" placeholder="粘贴 Finnhub API Key" class="min-h-[42px] w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-base sm:text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none" />
           <button id="btnSaveKey" type="button" class="min-h-[42px] shrink-0 rounded-lg bg-slate-800 px-4 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 active:scale-[0.97]">保存</button>
         </div>
-        <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2">
+        <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-2">
           <span id="cacheStatusText" class="text-[11px] text-slate-400 tabular-nums">内置基准至 2026-12-04 · 本地增量 0 天</span>
-          <button id="btnResetCache" type="button" class="min-h-[32px] shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-slate-800 active:scale-[0.97]">清除增量缓存</button>
+          <div class="flex items-center gap-1.5">
+            <label class="inline-flex min-h-[32px] cursor-pointer items-center rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-slate-800 active:scale-[0.97]">
+              <span>导入CSV</span>
+              <input id="csvUpload" type="file" accept=".csv" class="hidden" />
+            </label>
+            <button id="btnResetCache" type="button" class="min-h-[32px] shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-slate-800 active:scale-[0.97]">清除增量缓存</button>
+          </div>
         </div>
       </details>
     </header>
@@ -144,19 +146,30 @@
     </details>
     </div><!-- /#page-monitor -->
 
-    <!-- Portfolio Backtest & Custom Allocation Page -->
+    <!-- Portfolio Backtest & Custom Allocation Page (Results-First Layout) -->
     <div id="page-portfolio" class="hidden space-y-3 sm:space-y-4">
+      <!-- Top Results Summary Grid (Always visible while tweaking parameters) -->
+      <section class="rounded-2xl border border-slate-800 bg-slate-900/85 p-3.5 sm:p-5 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <h2 class="text-sm font-bold text-white sm:text-base">QQQ 回测核心绩效</h2>
+          <span id="pfPeriodSpan" class="text-[11px] text-slate-400 tabular-nums"></span>
+        </div>
+        <div id="pfSummaryGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 tabular-nums"></div>
+        <p id="pfDateNote" class="mt-2.5 text-[11px] leading-snug text-slate-400"></p>
+      </section>
+
+      <!-- Parameter Controls -->
       <section class="rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5 sm:p-5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-base font-bold text-white sm:text-lg">QQQ 自定义回测测算</h2>
-            <p class="mt-0.5 text-[11px] text-slate-400">基于 MA150 + Wilder RSI(14) + T+2 策略自定义本金与时间区间测算</p>
+            <h3 class="text-sm font-bold text-white sm:text-base">回测参数设置</h3>
+            <p class="mt-0.5 text-[11px] text-slate-400">调整本金、日期、空仓利息或费率，上方结果即时更新</p>
           </div>
-          <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300 border border-emerald-500/30">全历史日线引擎</span>
+          <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300 border border-emerald-500/30">MA150 + RSI14</span>
         </div>
 
         <!-- Capital Input -->
-        <div class="mt-3.5">
+        <div class="mt-3">
           <div class="flex items-center justify-between gap-2">
             <label for="pfCapital" class="text-xs font-medium text-slate-300">投入总本金（USD）</label>
             <div class="flex flex-wrap gap-1">
@@ -169,23 +182,32 @@
           </div>
           <div class="relative mt-1.5">
             <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base font-semibold text-slate-400">$</span>
-            <input id="pfCapital" type="number" min="100" step="1000" value="100000" inputmode="decimal" class="w-full rounded-xl border border-slate-700 bg-slate-950 pl-7 pr-3 py-2.5 text-base font-bold text-white tabular-nums focus:border-blue-500 focus:outline-none" />
+            <input id="pfCapital" type="number" min="100" step="1000" value="100000" inputmode="decimal" class="w-full rounded-xl border border-slate-700 bg-slate-950 pl-7 pr-3 py-2 text-base font-bold text-white tabular-nums focus:border-blue-500 focus:outline-none" />
           </div>
         </div>
 
-        <!-- Date Range Inputs -->
-        <div class="mt-3.5">
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label for="pfStartDate" class="block text-xs font-medium text-slate-300 mb-1">投入开始时间</label>
-              <input id="pfStartDate" type="date" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-base font-medium text-white tabular-nums focus:border-blue-500 focus:outline-none" />
+        <!-- Date Range Inputs (Year / Month / Day Selectors) -->
+        <div class="mt-3 space-y-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-2.5">
+              <div class="text-xs font-medium text-slate-300 mb-1.5">投入开始时间</div>
+              <div class="grid grid-cols-[1.25fr_1fr_1fr] gap-1.5 tabular-nums">
+                <select id="pfStartY" aria-label="开始年份" class="min-h-[42px] rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-base sm:text-xs font-semibold text-white focus:border-blue-500 focus:outline-none"></select>
+                <select id="pfStartM" aria-label="开始月份" class="min-h-[42px] rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-base sm:text-xs font-semibold text-white focus:border-blue-500 focus:outline-none"></select>
+                <select id="pfStartD" aria-label="开始日期" class="min-h-[42px] rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-base sm:text-xs font-semibold text-white focus:border-blue-500 focus:outline-none"></select>
+              </div>
             </div>
-            <div>
-              <label for="pfEndDate" class="block text-xs font-medium text-slate-300 mb-1">投入结束时间</label>
-              <input id="pfEndDate" type="date" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-base font-medium text-white tabular-nums focus:border-blue-500 focus:outline-none" />
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-2.5">
+              <div class="text-xs font-medium text-slate-300 mb-1.5">投入结束时间</div>
+              <div class="grid grid-cols-[1.25fr_1fr_1fr] gap-1.5 tabular-nums">
+                <select id="pfEndY" aria-label="结束年份" class="min-h-[42px] rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-base sm:text-xs font-semibold text-white focus:border-blue-500 focus:outline-none"></select>
+                <select id="pfEndM" aria-label="结束月份" class="min-h-[42px] rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-base sm:text-xs font-semibold text-white focus:border-blue-500 focus:outline-none"></select>
+                <select id="pfEndD" aria-label="结束日期" class="min-h-[42px] rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-base sm:text-xs font-semibold text-white focus:border-blue-500 focus:outline-none"></select>
+              </div>
             </div>
           </div>
-          <div class="mt-2 flex flex-wrap gap-1.5">
+
+          <div class="flex flex-wrap gap-1.5">
             <button type="button" data-pfrange="1Y" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 text-[11px] text-slate-200 hover:bg-slate-700">近 1 年</button>
             <button type="button" data-pfrange="3Y" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 text-[11px] text-slate-200 hover:bg-slate-700">近 3 年</button>
             <button type="button" data-pfrange="5Y" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 text-[11px] text-slate-200 hover:bg-slate-700">近 5 年</button>
@@ -193,34 +215,51 @@
             <button type="button" data-pfrange="2010" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 text-[11px] text-slate-200 hover:bg-slate-700">2010~今</button>
             <button type="button" data-pfrange="ALL" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 text-[11px] text-slate-200 hover:bg-slate-700">全历史</button>
           </div>
-          <p id="pfDateNote" class="mt-2 text-[11px] leading-snug text-slate-400"></p>
+
+          <!-- Cash Interest Rate Selection -->
+          <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-2.5">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-medium text-slate-300">空仓期间现金年化利息</span>
+              <span id="pfCashRateBadge" class="text-[11px] font-semibold text-emerald-400 tabular-nums">0%（不吃息）</span>
+            </div>
+            <div class="grid grid-cols-6 gap-1.5 tabular-nums">
+              <button type="button" data-cash="0" class="pf-cash-btn min-h-[36px] rounded-lg border border-blue-500 bg-blue-600 text-xs font-bold text-white">0%</button>
+              <button type="button" data-cash="1" class="pf-cash-btn min-h-[36px] rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-semibold text-slate-300 hover:text-white">1%</button>
+              <button type="button" data-cash="2" class="pf-cash-btn min-h-[36px] rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-semibold text-slate-300 hover:text-white">2%</button>
+              <button type="button" data-cash="3" class="pf-cash-btn min-h-[36px] rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-semibold text-slate-300 hover:text-white">3%</button>
+              <button type="button" data-cash="4" class="pf-cash-btn min-h-[36px] rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-semibold text-slate-300 hover:text-white">4%</button>
+              <button type="button" data-cash="5" class="pf-cash-btn min-h-[36px] rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-semibold text-slate-300 hover:text-white">5%</button>
+            </div>
+          </div>
+
+          <!-- Trading Fee Toggle (0.002% per side) -->
+          <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-2.5">
+            <label class="flex min-h-[36px] cursor-pointer items-center justify-between gap-2 text-xs font-medium text-slate-200">
+              <span class="flex items-center gap-2">
+                <input id="pfFeeToggle" type="checkbox" class="h-4 w-4 rounded border-slate-600 bg-slate-700 text-blue-500 focus:ring-0" />
+                <span>计入买卖交易费用</span>
+              </span>
+              <span class="rounded-md bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300 tabular-nums">单边 0.002%</span>
+            </label>
+          </div>
         </div>
       </section>
 
-      <!-- Results Summary Grid -->
+      <!-- Equity Curve & Breakdown -->
       <section class="rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5 sm:p-5">
-        <div class="flex items-center justify-between gap-2 mb-3">
-          <h3 class="text-sm font-semibold text-white sm:text-base">回测核心绩效指标</h3>
-          <span id="pfPeriodSpan" class="text-[11px] text-slate-400 tabular-nums"></span>
-        </div>
-        <div id="pfSummaryGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 tabular-nums"></div>
-
-        <!-- Portfolio Equity Curve -->
-        <div class="mt-3.5 relative rounded-xl border border-slate-800/90 bg-slate-950/70 p-2 sm:p-3">
+        <div class="relative rounded-xl border border-slate-800/90 bg-slate-950/70 p-2 sm:p-3">
           <div class="mb-2 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-400">
             <div class="flex items-center gap-3">
-              <span class="inline-flex items-center gap-1"><i class="inline-block h-2 w-3 rounded-sm bg-emerald-400"></i>策略组合净值</span>
-              <span class="inline-flex items-center gap-1"><i class="inline-block h-0.5 w-3 border-t-2 border-dashed border-slate-400"></i>同比例买入持有</span>
+              <span class="inline-flex items-center gap-1"><i class="inline-block h-2 w-3 rounded-sm bg-emerald-400"></i>策略净值</span>
+              <span class="inline-flex items-center gap-1"><i class="inline-block h-0.5 w-3 border-t-2 border-dashed border-slate-400"></i>QQQ 买入持有</span>
             </div>
             <span id="pfChartHoverInfo" class="tabular-nums text-slate-300">点击或滑动查看净值</span>
           </div>
           <canvas id="portfolioChart" class="w-full touch-pan-y select-none" style="height:220px;"></canvas>
         </div>
-
-        <!-- Per-ETF Breakdown -->
         <div class="mt-3.5">
-          <div class="mb-2 text-xs font-medium text-slate-300">各标的区间贡献明细</div>
-          <div id="pfBreakdown" class="grid grid-cols-1 gap-2 tabular-nums"></div>
+          <div class="mb-2 text-xs font-medium text-slate-300">区间交易统计</div>
+          <div id="pfBreakdown" class="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums"></div>
         </div>
       </section>
     </div><!-- /#page-portfolio -->
@@ -241,6 +280,9 @@
         startDate: '1999-10-12',
         endDate: BASE_DATA.QQQ[BASE_DATA.QQQ.length - 1].d,
         autoEndDate: true,
+        cashRate: 0,
+        useFee: false,
+        feePct: 0.002,
         hoverIdx: -1
       },
       series: {
@@ -329,6 +371,18 @@
           if (cachedBar) {
             const bar = JSON.parse(cachedBar);
             if (bar && bar.d && bar.c) applyLiveBar(bar, sym);
+          }
+        }
+        const rawPf = localStorage.getItem('qqq_pf_settings');
+        if (rawPf) {
+          const p = JSON.parse(rawPf);
+          if (p && typeof p === 'object') {
+            if (p.capital >= 100) state.portfolio.capital = Number(p.capital);
+            if (typeof p.startDate === 'string' && p.startDate) state.portfolio.startDate = p.startDate;
+            if (typeof p.endDate === 'string' && p.endDate) state.portfolio.endDate = p.endDate;
+            if (typeof p.autoEndDate === 'boolean') state.portfolio.autoEndDate = p.autoEndDate;
+            if ([0, 1, 2, 3, 4, 5].includes(Number(p.cashRate))) state.portfolio.cashRate = Number(p.cashRate);
+            if (typeof p.useFee === 'boolean') state.portfolio.useFee = p.useFee;
           }
         }
         const curLen = state.series[state.symbol].length;
@@ -2059,11 +2113,9 @@
 
 
     // ==================== Portfolio Backtest Engine ====================
-    function simulateSleeve(sym, startDate, endDate) {
+    function simulateSleeve(sym, startDate, endDate, cashRate = 0, feeRate = 0) {
       const series = state.series[sym];
       const { ma150, rsi14 } = computeIndicators(series);
-      const dateToIdx = new Map();
-      for (let i = 0; i < series.length; i++) dateToIdx.set(series[i].d, i);
 
       let firstValidIdx = 150;
       while (firstValidIdx < series.length && (ma150[firstValidIdx] === null || rsi14[firstValidIdx] === null)) {
@@ -2081,7 +2133,11 @@
       let started = false;
       let bhStarted = false;
       let prevCloseForEq = null;
+      let prevDateForEq = null;
       let prevCloseForBh = null;
+      let tradeOps = 0;
+      let holdDays = 0;
+      let validDays = 0;
 
       for (let i = 0; i < series.length; i++) {
         const d = series[i].d;
@@ -2103,13 +2159,22 @@
           continue;
         }
 
+        validDays++;
         if (!started) {
           started = true;
           eq = 1.0;
           prevCloseForEq = c;
+          prevDateForEq = d;
         } else {
-          if (simHold) eq *= (c / prevCloseForEq);
+          if (simHold) {
+            holdDays++;
+            eq *= (c / prevCloseForEq);
+          } else if (cashRate > 0 && prevDateForEq) {
+            const dtYears = Math.max(0, (new Date(d) - new Date(prevDateForEq)) / (365.2425 * 86400000));
+            eq *= Math.pow(1 + cashRate, dtYears);
+          }
           prevCloseForEq = c;
+          prevDateForEq = d;
         }
 
         const res = evaluateAt(series, ma150, rsi14, i, simHold);
@@ -2118,9 +2183,13 @@
             simHold = true;
             openStartIdx = i;
             openType = res.signal === 'BUY_LEFT' ? 'left' : 'right';
+            if (feeRate > 0) eq *= (1 - feeRate);
+            tradeOps++;
           } else if (simHold && res.signal === 'SELL') {
             if (!(openType === 'left' && i < openStartIdx + 2)) {
-              const retPct = ((c / series[openStartIdx].c) - 1) * 100;
+              if (feeRate > 0) eq *= (1 - feeRate);
+              tradeOps++;
+              const retPct = ((c / series[openStartIdx].c) * (1 - feeRate) * (1 - feeRate) - 1) * 100;
               trades.push({
                 sym,
                 retPct,
@@ -2155,6 +2224,9 @@
         finalEq: eqVals.length ? eqVals[eqVals.length - 1] : 1.0,
         finalBh: bhVals.length ? bhVals[bhVals.length - 1] : 1.0,
         mdd,
+        tradeOps,
+        holdDays,
+        validDays,
         validStartDate: firstValidIdx < series.length ? series[firstValidIdx].d : null
       };
     }
@@ -2181,8 +2253,10 @@
         return { error: '请至少为一个标的设置大于 0% 的投入比例。' };
       }
 
+      const cashRate = Math.max(0, Number(pf.cashRate) || 0) / 100;
+      const feeRate = pf.useFee ? 0.00002 : 0; // 单边 0.002%（买卖双边合计约 0.004%）
       const sleeves = {
-        QQQ: simulateSleeve('QQQ', startDate, endDate)
+        QQQ: simulateSleeve('QQQ', startDate, endDate, cashRate, feeRate)
       };
 
       // Master trading calendar from QQQ (or union of active ETFs)
@@ -2277,6 +2351,8 @@
         bestTrade,
         worstTrade,
         allTradesCount: allTrades.length,
+        cashRate,
+        feeRate,
         sleeves,
         curve
       };
@@ -2406,6 +2482,20 @@
       }
     }
 
+    function savePortfolioPrefs() {
+      try {
+        const pf = state.portfolio;
+        localStorage.setItem('qqq_pf_settings', JSON.stringify({
+          capital: pf.capital,
+          startDate: pf.startDate,
+          endDate: pf.endDate,
+          autoEndDate: pf.autoEndDate,
+          cashRate: pf.cashRate,
+          useFee: pf.useFee
+        }));
+      } catch (_) {}
+    }
+
     function renderPortfolio() {
       const pf = state.portfolio;
 
@@ -2424,7 +2514,9 @@
         return;
       }
 
-      if (noteEl) noteEl.textContent = `有效回测区间：${res.firstD} ~ ${res.lastD}（${res.tradingDays.toLocaleString()} 个交易日 / ${res.years.toFixed(2)} 年）`;
+      const cashTxt = res.cashRate > 0 ? ` · 空仓吃息 ${(res.cashRate * 100).toFixed(0)}%` : '';
+      const feeTxt = res.feeRate > 0 ? ` · 单边费率 0.002%（共 ${res.sleeves.QQQ.tradeOps} 次买卖）` : ' · 零费率';
+      if (noteEl) noteEl.textContent = `有效回测区间：${res.firstD} ~ ${res.lastD}（${res.tradingDays.toLocaleString()} 个交易日 / ${res.years.toFixed(2)} 年）${cashTxt}${feeTxt}`;
       if (spanEl) spanEl.textContent = `${res.firstD} ~ ${res.lastD}`;
 
       const netProfit = res.finalStrat - res.capital;
@@ -2463,35 +2555,34 @@
         </div>
       `;
 
-      const symMeta = {
-        QQQ: { name: 'QQQ · 纳指100', color: 'text-blue-300' }
-      };
-      bdEl.innerHTML = ['QQQ'].map(sym => {
-        const w = res.normW[sym];
-        const sl = res.sleeves[sym];
-        const alloc = res.capital * w;
-        const endAlloc = alloc * sl.finalEq;
-        const ret = (sl.finalEq - 1) * 100;
-        const cagr = res.years >= 0.25 ? (Math.pow(sl.finalEq, 1 / res.years) - 1) * 100 : null;
-        return `
-          <div class="rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 ${w === 0 ? 'opacity-45' : ''}">
-            <div class="flex items-center justify-between text-xs font-semibold">
-              <span class="${symMeta[sym].color}">${symMeta[sym].name}</span>
-              <span class="text-slate-300">${(w * 100).toFixed(1)}%</span>
-            </div>
-            <div class="mt-1.5 flex items-baseline justify-between text-xs">
-              <span class="text-slate-400">投入 ${fmtMoney(alloc)}</span>
-              <span class="font-bold ${ret >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${ret >= 0 ? '+' : ''}${ret.toFixed(1)}%</span>
-            </div>
-            <div class="mt-1 flex items-center justify-between text-[10px] text-slate-500">
-              <span>期末 ${fmtMoney(endAlloc)}</span>
-              <span>回撤 ${sl.mdd.toFixed(1)}% · ${sl.trades.length}笔</span>
-            </div>
-            <div class="mt-0.5 text-[10px] text-slate-500">年化 ${cagr === null ? '--' : `${cagr >= 0 ? '+' : ''}${cagr.toFixed(2)}%`}</div>
-          </div>
-        `;
-      }).join('');
+      const sl = res.sleeves.QQQ;
+      const trs = sl.trades;
+      const tCount = trs.length;
+      const wins = trs.filter(t => t.retPct > 0).length;
+      const losses = tCount - wins;
+      const winRate = tCount ? ((wins / tCount) * 100).toFixed(1) + '%' : '--';
+      const avgTradeRet = tCount ? (trs.reduce((a, b) => a + b.retPct, 0) / tCount) : null;
+      const exposurePct = sl.validDays > 1 ? ((sl.holdDays / (sl.validDays - 1)) * 100).toFixed(1) + '%' : '--';
+      bdEl.innerHTML = `
+        <div class="rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 text-center">
+          <div class="text-[10px] text-slate-400">区间平仓 / 胜率</div>
+          <div class="mt-0.5 text-xs sm:text-sm font-bold text-white">${tCount} 笔 · <span class="text-emerald-400">${winRate}</span></div>
+        </div>
+        <div class="rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 text-center">
+          <div class="text-[10px] text-slate-400">平均单笔收益</div>
+          <div class="mt-0.5 text-xs sm:text-sm font-bold ${avgTradeRet !== null && avgTradeRet >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${avgTradeRet === null ? '--' : `${avgTradeRet >= 0 ? '+' : ''}${avgTradeRet.toFixed(2)}%`}</div>
+        </div>
+        <div class="rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 text-center">
+          <div class="text-[10px] text-slate-400">盈 / 亏笔数</div>
+          <div class="mt-0.5 text-xs sm:text-sm font-bold text-slate-200"><span class="text-emerald-400">${wins} 盈</span> / <span class="text-rose-400">${losses} 亏</span></div>
+        </div>
+        <div class="rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 text-center">
+          <div class="text-[10px] text-slate-400">持仓时间占比</div>
+          <div class="mt-0.5 text-xs sm:text-sm font-bold text-blue-300">${exposurePct}</div>
+        </div>
+      `;
 
+      savePortfolioPrefs();
       state._lastPfResult = res;
       drawPortfolioChart(res);
     }
@@ -2539,18 +2630,73 @@
       btn.addEventListener('click', () => switchPage(btn.dataset.page));
     });
 
+    function daysInMonth(year, month) {
+      return new Date(year, month, 0).getDate();
+    }
+
+    function fillYmdSelects(prefix, dateStr, minYear, maxYear) {
+      const [yStr, mStr, dStr] = (dateStr || '1999-10-12').split('-');
+      const y = Math.max(minYear, Math.min(maxYear, parseInt(yStr, 10) || minYear));
+      const m = Math.max(1, Math.min(12, parseInt(mStr, 10) || 1));
+      const maxDay = daysInMonth(y, m);
+      const d = Math.max(1, Math.min(maxDay, parseInt(dStr, 10) || 1));
+
+      const yEl = document.getElementById(`${prefix}Y`);
+      const mEl = document.getElementById(`${prefix}M`);
+      const dEl = document.getElementById(`${prefix}D`);
+      if (!yEl || !mEl || !dEl) return dateStr;
+
+      if (yEl.options.length !== (maxYear - minYear + 1)) {
+        yEl.innerHTML = Array.from({ length: maxYear - minYear + 1 }, (_, k) => {
+          const yr = minYear + k;
+          return `<option value="${yr}">${yr}年</option>`;
+        }).join('');
+      }
+      if (mEl.options.length !== 12) {
+        mEl.innerHTML = Array.from({ length: 12 }, (_, k) => {
+          const mo = String(k + 1).padStart(2, '0');
+          return `<option value="${mo}">${mo}月</option>`;
+        }).join('');
+      }
+      if (dEl.options.length !== maxDay) {
+        dEl.innerHTML = Array.from({ length: maxDay }, (_, k) => {
+          const dy = String(k + 1).padStart(2, '0');
+          return `<option value="${dy}">${dy}日</option>`;
+        }).join('');
+      }
+      yEl.value = String(y);
+      mEl.value = String(m).padStart(2, '0');
+      dEl.value = String(d).padStart(2, '0');
+      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+
+    function syncCashAndFeeUI() {
+      const pf = state.portfolio;
+      document.querySelectorAll('.pf-cash-btn').forEach(btn => {
+        const active = Number(btn.dataset.cash) === Number(pf.cashRate);
+        btn.className = `pf-cash-btn min-h-[36px] rounded-lg border text-xs font-semibold ${
+          active ? 'border-blue-500 bg-blue-600 font-bold text-white' : 'border-slate-700 bg-slate-800/80 text-slate-300 hover:text-white'
+        }`;
+      });
+      const cashBadge = document.getElementById('pfCashRateBadge');
+      if (cashBadge) {
+        cashBadge.textContent = pf.cashRate > 0 ? `${pf.cashRate}%（空仓期按日复利计息）` : '0%（不吃息）';
+      }
+      const feeToggle = document.getElementById('pfFeeToggle');
+      if (feeToggle) feeToggle.checked = !!pf.useFee;
+    }
+
     function syncPortfolioInputsToDOM() {
       const pf = state.portfolio;
       document.getElementById('pfCapital').value = pf.capital;
       const minD = state.series.QQQ[150].d;
       const maxD = state.series.QQQ[state.series.QQQ.length - 1].d;
-      const sInput = document.getElementById('pfStartDate');
-      const eInput = document.getElementById('pfEndDate');
-      sInput.min = minD; sInput.max = maxD;
-      eInput.min = minD; eInput.max = maxD;
+      const minY = parseInt(minD.slice(0, 4), 10);
+      const maxY = parseInt(maxD.slice(0, 4), 10);
       if (pf.autoEndDate || !pf.endDate || pf.endDate > maxD) pf.endDate = maxD;
-      sInput.value = pf.startDate;
-      eInput.value = pf.endDate;
+      pf.startDate = fillYmdSelects('pfStart', pf.startDate < minD ? minD : pf.startDate, minY, maxY);
+      pf.endDate = fillYmdSelects('pfEnd', pf.endDate, minY, maxY);
+      syncCashAndFeeUI();
     }
 
     document.getElementById('pfCapital').addEventListener('input', (e) => {
@@ -2569,19 +2715,51 @@
       });
     });
 
+    ['pfStartY', 'pfStartM', 'pfStartD'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => {
+        const minD = state.series.QQQ[150].d;
+        const maxD = state.series.QQQ[state.series.QQQ.length - 1].d;
+        const y = document.getElementById('pfStartY').value;
+        const m = document.getElementById('pfStartM').value;
+        const d = document.getElementById('pfStartD').value;
+        let next = fillYmdSelects('pfStart', `${y}-${m}-${d}`, parseInt(minD.slice(0, 4), 10), parseInt(maxD.slice(0, 4), 10));
+        if (next < minD) next = fillYmdSelects('pfStart', minD, parseInt(minD.slice(0, 4), 10), parseInt(maxD.slice(0, 4), 10));
+        state.portfolio.startDate = next;
+        state.portfolio.hoverIdx = -1;
+        renderPortfolio();
+      });
+    });
 
-    document.getElementById('pfStartDate').addEventListener('change', (e) => {
-      state.portfolio.startDate = e.target.value;
-      state.portfolio.hoverIdx = -1;
+    ['pfEndY', 'pfEndM', 'pfEndD'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => {
+        const minD = state.series.QQQ[150].d;
+        const maxD = state.series.QQQ[state.series.QQQ.length - 1].d;
+        const y = document.getElementById('pfEndY').value;
+        const m = document.getElementById('pfEndM').value;
+        const d = document.getElementById('pfEndD').value;
+        let next = fillYmdSelects('pfEnd', `${y}-${m}-${d}`, parseInt(minD.slice(0, 4), 10), parseInt(maxD.slice(0, 4), 10));
+        if (next > maxD) next = fillYmdSelects('pfEnd', maxD, parseInt(minD.slice(0, 4), 10), parseInt(maxD.slice(0, 4), 10));
+        state.portfolio.endDate = next;
+        state.portfolio.autoEndDate = next === maxD;
+        state.portfolio.hoverIdx = -1;
+        renderPortfolio();
+      });
+    });
+
+    document.querySelectorAll('.pf-cash-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.portfolio.cashRate = Number(btn.dataset.cash) || 0;
+        syncCashAndFeeUI();
+        renderPortfolio();
+      });
+    });
+
+    document.getElementById('pfFeeToggle').addEventListener('change', (e) => {
+      state.portfolio.useFee = e.target.checked;
+      syncCashAndFeeUI();
       renderPortfolio();
     });
-    document.getElementById('pfEndDate').addEventListener('change', (e) => {
-      const maxD = state.series.QQQ[state.series.QQQ.length - 1].d;
-      state.portfolio.endDate = e.target.value;
-      state.portfolio.autoEndDate = e.target.value === maxD;
-      state.portfolio.hoverIdx = -1;
-      renderPortfolio();
-    });
+
 
     document.querySelectorAll('.pf-date-btn').forEach(btn => {
       btn.addEventListener('click', () => {
