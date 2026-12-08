@@ -155,6 +155,7 @@
           <span id="pfPeriodSpan" class="text-[11px] text-slate-400 tabular-nums"></span>
         </div>
         <div id="pfSummaryGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 tabular-nums"></div>
+        <div id="pfCashInterestBanner" class="hidden mt-2.5 rounded-xl border border-emerald-500/35 bg-emerald-950/25 px-3 py-2 text-xs text-emerald-200 tabular-nums"></div>
         <p id="pfDateNote" class="mt-2.5 text-[11px] leading-snug text-slate-400"></p>
       </section>
 
@@ -2129,6 +2130,8 @@
       let openStartIdx = null;
       let openType = '';
       let eq = 1.0;
+      let eqNoInt = 1.0;
+      let directCashInt = 0;
       let bh = 1.0;
       let started = false;
       let bhStarted = false;
@@ -2163,15 +2166,20 @@
         if (!started) {
           started = true;
           eq = 1.0;
+          eqNoInt = 1.0;
           prevCloseForEq = c;
           prevDateForEq = d;
         } else {
           if (simHold) {
             holdDays++;
-            eq *= (c / prevCloseForEq);
+            const f = c / prevCloseForEq;
+            eq *= f;
+            eqNoInt *= f;
           } else if (cashRate > 0 && prevDateForEq) {
             const dtYears = Math.max(0, (new Date(d) - new Date(prevDateForEq)) / (365.2425 * 86400000));
-            eq *= Math.pow(1 + cashRate, dtYears);
+            const intFactor = Math.pow(1 + cashRate, dtYears);
+            directCashInt += eq * (intFactor - 1);
+            eq *= intFactor;
           }
           prevCloseForEq = c;
           prevDateForEq = d;
@@ -2183,11 +2191,11 @@
             simHold = true;
             openStartIdx = i;
             openType = res.signal === 'BUY_LEFT' ? 'left' : 'right';
-            if (feeRate > 0) eq *= (1 - feeRate);
+            if (feeRate > 0) { eq *= (1 - feeRate); eqNoInt *= (1 - feeRate); }
             tradeOps++;
           } else if (simHold && res.signal === 'SELL') {
             if (!(openType === 'left' && i < openStartIdx + 2)) {
-              if (feeRate > 0) eq *= (1 - feeRate);
+              if (feeRate > 0) { eq *= (1 - feeRate); eqNoInt *= (1 - feeRate); }
               tradeOps++;
               const retPct = ((c / series[openStartIdx].c) * (1 - feeRate) * (1 - feeRate) - 1) * 100;
               trades.push({
@@ -2222,6 +2230,8 @@
         mapBh,
         trades,
         finalEq: eqVals.length ? eqVals[eqVals.length - 1] : 1.0,
+        finalEqNoInt: eqNoInt,
+        directCashInt,
         finalBh: bhVals.length ? bhVals[bhVals.length - 1] : 1.0,
         mdd,
         tradeOps,
@@ -2514,6 +2524,20 @@
         return;
       }
 
+      const cashBanner = document.getElementById('pfCashInterestBanner');
+      if (cashBanner) {
+        if (res.cashRate > 0) {
+          const slQ = res.sleeves.QQQ;
+          const directAmt = res.capital * slQ.directCashInt;
+          const totalBoostAmt = res.capital * (slQ.finalEq - slQ.finalEqNoInt);
+          const totalBoostPct = (slQ.finalEq - slQ.finalEqNoInt) * 100;
+          cashBanner.classList.remove('hidden');
+          cashBanner.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-1.5"><span>💰 空仓吃息（${(res.cashRate * 100).toFixed(0)}%）直接生息 <strong class="text-emerald-300">+${fmtMoney(directAmt)}</strong></span><span>含复利滚存累计多赚 <strong class="text-emerald-300">+${fmtMoney(totalBoostAmt)}</strong>（+${totalBoostPct.toFixed(2)}%）</span></div>`;
+        } else {
+          cashBanner.classList.add('hidden');
+          cashBanner.innerHTML = '';
+        }
+      }
       const cashTxt = res.cashRate > 0 ? ` · 空仓吃息 ${(res.cashRate * 100).toFixed(0)}%` : '';
       const feeTxt = res.feeRate > 0 ? ` · 单边费率 0.002%（共 ${res.sleeves.QQQ.tradeOps} 次买卖）` : ' · 零费率';
       if (noteEl) noteEl.textContent = `有效回测区间：${res.firstD} ~ ${res.lastD}（${res.tradingDays.toLocaleString()} 个交易日 / ${res.years.toFixed(2)} 年）${cashTxt}${feeTxt}`;
