@@ -90,8 +90,12 @@
     <main id="card-QQQ" class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 sm:p-5 shadow-xl"></main>
 
     <!-- Collapsible Strategy Rules -->
-    <details class="mt-4 rounded-2xl border border-slate-800/90 bg-slate-900/50 p-4 text-xs text-slate-300">
-      <summary class="cursor-pointer font-semibold text-slate-200">查看策略执行规则（MA150 + RSI14 左右侧结合）</summary>
+    <details class="group mt-3 sm:mt-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-3.5 sm:p-4 text-xs text-slate-300">
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-xs sm:text-sm font-semibold text-slate-100 [&::-webkit-details-marker]:hidden">
+        <span class="min-w-0 truncate">策略执行规则（MA150 + RSI14）</span>
+        <span class="shrink-0 whitespace-nowrap text-xs font-normal text-slate-400 group-open:hidden">点击展开 ▾</span>
+        <span class="hidden shrink-0 whitespace-nowrap text-xs font-normal text-slate-400 group-open:inline">收起 ▴</span>
+      </summary>
       <div class="mt-3 space-y-2 text-slate-400 leading-relaxed">
         <p><span class="font-semibold text-emerald-400">右侧趋势买入（3项同满足）：</span>T日收盘 &gt; MA150、T-1日收盘 &gt; MA150、MA150斜率向上。</p>
         <p><span class="font-semibold text-amber-400">左侧超跌抄底（无视均线）：</span>T日收盘 RSI(14) &lt; 30 即买，至少持有至 T+2 收盘。</p>
@@ -100,11 +104,11 @@
     </details>
 
     <!-- Collapsible Historical Signal Log -->
-    <details class="group mt-3 sm:mt-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-3.5 sm:p-5">
-      <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-white sm:text-base">
-        <span id="logTitle">QQQ 历史信号记录</span>
-        <span class="text-xs font-normal text-slate-400 group-open:hidden">点击展开 ▾</span>
-        <span class="hidden text-xs font-normal text-slate-400 group-open:inline">收起 ▴</span>
+    <details class="group mt-3 sm:mt-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-3.5 sm:p-4">
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-xs sm:text-sm font-semibold text-slate-100 [&::-webkit-details-marker]:hidden">
+        <span id="logTitle" class="min-w-0 truncate">QQQ 历史信号记录</span>
+        <span class="shrink-0 whitespace-nowrap text-xs font-normal text-slate-400 group-open:hidden">点击展开 ▾</span>
+        <span class="hidden shrink-0 whitespace-nowrap text-xs font-normal text-slate-400 group-open:inline">收起 ▴</span>
       </summary>
       <div class="mt-3">
         <div id="signalLogStats" class="mb-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs tabular-nums"></div>
@@ -143,11 +147,11 @@
     </details>
 
     <!-- Collapsible Annual Returns Calendar Grid -->
-    <details class="group mt-3 sm:mt-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-3.5 sm:p-5">
-      <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-white sm:text-base">
-        <span id="annualTitle">QQQ 策略历年收益日历（1999~2026）</span>
-        <span class="text-xs font-normal text-slate-400 group-open:hidden">点击展开 ▾</span>
-        <span class="hidden text-xs font-normal text-slate-400 group-open:inline">收起 ▴</span>
+    <details class="group mt-3 sm:mt-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-3.5 sm:p-4">
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-xs sm:text-sm font-semibold text-slate-100 [&::-webkit-details-marker]:hidden">
+        <span id="annualTitle" class="min-w-0 truncate">QQQ 策略历年收益日历（1999~2026）</span>
+        <span class="shrink-0 whitespace-nowrap text-xs font-normal text-slate-400 group-open:hidden">点击展开 ▾</span>
+        <span class="hidden shrink-0 whitespace-nowrap text-xs font-normal text-slate-400 group-open:inline">收起 ▴</span>
       </summary>
       <div class="mt-3">
         <div id="annualSummary" class="mb-3 grid grid-cols-2 sm:grid-cols-3 gap-2 text-center text-xs tabular-nums"></div>
@@ -276,10 +280,10 @@
           <div id="pfSideSplit" class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 tabular-nums"></div>
         </div>
         <details class="group mt-3.5 rounded-xl border border-slate-800/80 bg-slate-950/50 p-3">
-          <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-slate-200">
-            <span id="pfTradesTitle">区间交易明细</span>
-            <span class="text-[11px] font-normal text-slate-400 group-open:hidden">点击展开 ▾</span>
-            <span class="hidden text-[11px] font-normal text-slate-400 group-open:inline">收起 ▴</span>
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-slate-200 [&::-webkit-details-marker]:hidden">
+            <span id="pfTradesTitle" class="min-w-0 truncate">区间交易明细</span>
+            <span class="shrink-0 whitespace-nowrap text-[11px] font-normal text-slate-400 group-open:hidden">点击展开 ▾</span>
+            <span class="hidden shrink-0 whitespace-nowrap text-[11px] font-normal text-slate-400 group-open:inline">收起 ▴</span>
           </summary>
           <div id="pfTradesList" class="mt-2.5 max-h-72 overflow-y-auto space-y-1.5 text-xs tabular-nums"></div>
         </details>
@@ -1786,8 +1790,10 @@
           });
         }
       }
-      const bestTrade = closedTrades.length ? closedTrades.reduce((a, b) => (b.retPct > a.retPct ? b : a), closedTrades[0]) : null;
-      const worstTrade = closedTrades.length ? closedTrades.reduce((a, b) => (b.retPct < a.retPct ? b : a), closedTrades[0]) : null;
+      const winClosed = closedTrades.filter(t => t.retPct > 0);
+      const lossClosed = closedTrades.filter(t => t.retPct < 0);
+      const bestTrade = winClosed.length ? winClosed.reduce((a, b) => (b.retPct > a.retPct ? b : a), winClosed[0]) : null;
+      const worstTrade = lossClosed.length ? lossClosed.reduce((a, b) => (b.retPct < a.retPct ? b : a), lossClosed[0]) : null;
 
       const latestYear = years[years.length - 1]?.year;
       const posYears = years.filter(x => x.stratRet > 0).length;
@@ -2549,8 +2555,10 @@
       }
 
       const allTrades = sleeve.trades;
-      const bestTrade = allTrades.length ? allTrades.reduce((a, b) => (b.retPct > a.retPct ? b : a), allTrades[0]) : null;
-      const worstTrade = allTrades.length ? allTrades.reduce((a, b) => (b.retPct < a.retPct ? b : a), allTrades[0]) : null;
+      const winTrades = allTrades.filter(t => t.retPct > 0);
+      const lossTrades = allTrades.filter(t => t.retPct < 0);
+      const bestTrade = winTrades.length ? winTrades.reduce((a, b) => (b.retPct > a.retPct ? b : a), winTrades[0]) : null;
+      const worstTrade = lossTrades.length ? lossTrades.reduce((a, b) => (b.retPct < a.retPct ? b : a), lossTrades[0]) : null;
 
       return {
         capital,
@@ -2793,13 +2801,13 @@
         </button>
         <button type="button" ${res.bestTrade ? `data-buyidx="${res.bestTrade.buyIdx}" data-sellidx="${res.bestTrade.sellIdx}"` : 'disabled'} class="pf-jump-trade rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 text-center transition ${res.bestTrade ? 'hover:border-emerald-500/40 active:scale-[0.98]' : 'opacity-70'}">
           <div class="text-[10px] text-slate-400">单笔最大本金盈利 ${res.bestTrade ? '<span class="text-blue-400">↗</span>' : ''}</div>
-          <div class="mt-0.5 text-sm sm:text-base font-bold text-emerald-400">${res.bestTrade ? '+' + res.bestTrade.retPct.toFixed(2) + '%' : '--'}</div>
-          <div class="text-[10px] text-slate-500">${res.bestTrade ? `${res.bestTrade.buyDate.slice(2,7)}~${res.bestTrade.sellDate.slice(2,7)}` : '区间内无平仓'}</div>
+          <div class="mt-0.5 text-sm sm:text-base font-bold ${res.bestTrade ? 'text-emerald-400' : 'text-slate-400'}">${res.bestTrade ? '+' + res.bestTrade.retPct.toFixed(2) + '%' : '--'}</div>
+          <div class="text-[10px] text-slate-500">${res.bestTrade ? `${res.bestTrade.buyDate.slice(2,7)}~${res.bestTrade.sellDate.slice(2,7)}` : (sl.trades.length ? '区间内无盈利平仓' : '区间内无平仓')}</div>
         </button>
         <button type="button" ${res.worstTrade ? `data-buyidx="${res.worstTrade.buyIdx}" data-sellidx="${res.worstTrade.sellIdx}"` : 'disabled'} class="pf-jump-trade rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 text-center transition ${res.worstTrade ? 'hover:border-rose-500/40 active:scale-[0.98]' : 'opacity-70'}">
           <div class="text-[10px] text-slate-400">单笔最大本金亏损 ${res.worstTrade ? '<span class="text-blue-400">↗</span>' : ''}</div>
-          <div class="mt-0.5 text-sm sm:text-base font-bold text-rose-400">${res.worstTrade ? res.worstTrade.retPct.toFixed(2) + '%' : '--'}</div>
-          <div class="text-[10px] text-slate-500">${res.worstTrade ? `${res.worstTrade.buyDate.slice(2,7)}~${res.worstTrade.sellDate.slice(2,7)}` : '区间内无平仓'}</div>
+          <div class="mt-0.5 text-sm sm:text-base font-bold ${res.worstTrade ? 'text-rose-400' : 'text-slate-400'}">${res.worstTrade ? res.worstTrade.retPct.toFixed(2) + '%' : '--'}</div>
+          <div class="text-[10px] text-slate-500">${res.worstTrade ? `${res.worstTrade.buyDate.slice(2,7)}~${res.worstTrade.sellDate.slice(2,7)}` : (sl.trades.length ? '区间内无亏损平仓' : '区间内无平仓')}</div>
         </button>
       `;
 
@@ -2852,7 +2860,7 @@
       }
 
       const displayTrades = [...trs, ...(sl.openTrade ? [sl.openTrade] : [])].reverse();
-      if (tradesTitleEl) tradesTitleEl.textContent = `区间交易明细（${trs.length} 笔已平仓${sl.openTrade ? ' + 1 笔持仓中' : ''} · 点击跳图）`;
+      if (tradesTitleEl) tradesTitleEl.textContent = `区间交易明细（${trs.length} 笔已平仓${sl.openTrade ? ' + 1 笔持仓中' : ''}）`;
       if (tradesListEl) {
         tradesListEl.innerHTML = displayTrades.length ? displayTrades.map(t => {
           const kindLabel = t.kind === 'left' ? '左侧抄底' : '右侧趋势';
