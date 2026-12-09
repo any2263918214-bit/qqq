@@ -166,7 +166,9 @@
       <section class="rounded-2xl border border-slate-800 bg-slate-900/85 p-3.5 sm:p-5 shadow-xl">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <h2 class="text-sm font-bold text-white sm:text-base">QQQ 回测核心绩效</h2>
-          <span id="pfPeriodSpan" class="text-[11px] text-slate-400 tabular-nums"></span>
+          <div class="flex items-center gap-2">
+            <span id="pfPeriodSpan" class="text-[11px] text-slate-400 tabular-nums"></span>
+          </div>
         </div>
         <div id="pfSummaryGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 tabular-nums"></div>
         <div id="pfCashInterestBanner" class="hidden mt-2.5 rounded-xl border border-emerald-500/35 bg-emerald-950/25 px-3 py-2 text-xs text-emerald-200 tabular-nums"></div>
@@ -328,7 +330,6 @@
       syncText: { QQQ: '' },
       hoverIdx: -1,
       range: '130D',
-      logScale: false,
       logFilter: 'ALL',
       logSort: 'TIME',
       showAllLogs: false,
@@ -338,7 +339,7 @@
       },
       drag: { active: false, startX: 0, origStart: 0, origEnd: 0, plotW: 320 },
       pinch: { active: false, startDist: 0, origStart: 0, origEnd: 0 },
-      touch: { crosshair: false, longPressTimer: null, longPressed: false, moved: false, startX: 0, startY: 0 }
+      touch: { scrubbing: false, longPressTimer: null, moved: false, axis: null, startX: 0, startY: 0, rafId: 0, tipRafId: 0, tipX: 0 }
     };
 
     const calcCache = {
@@ -417,7 +418,8 @@
         const cachedBar = localStorage.getItem('qqq_last_live_bar_QQQ') || localStorage.getItem('qqq_last_live_bar');
         if (cachedBar) {
           const bar = JSON.parse(cachedBar);
-          if (bar && bar.d && bar.c) applyLiveBar(bar, 'QQQ');
+          const baseEnd = BASE_DATA.QQQ[BASE_DATA.QQQ.length - 1].d;
+          if (bar && bar.d && bar.c && bar.d > baseEnd) applyLiveBar(bar, 'QQQ');
         }
         const rawPf = localStorage.getItem('qqq_pf_settings');
         if (rawPf) {
@@ -515,14 +517,28 @@
       el.innerHTML = `<span class="inline-block h-1.5 w-1.5 shrink-0 rounded-full ${st.dot}"></span><span>${st.text}</span>`;
     }
 
+    function getExpectedLatestTradingDate() {
+      const et = getEtParts();
+      const dt = new Date(`${et.date}T12:00:00Z`);
+      if (Number.isNaN(dt.getTime())) return et.date;
+      let shift = 0;
+      if (et.weekday === 'Sat') shift = 1;
+      else if (et.weekday === 'Sun') shift = 2;
+      else if (et.mins < 570) shift = (et.weekday === 'Mon' ? 3 : 1);
+      if (shift > 0) dt.setUTCDate(dt.getUTCDate() - shift);
+      return dt.toISOString().slice(0, 10);
+    }
+
     function toEtDateStr(unixSeconds) {
       const dt = unixSeconds ? new Date(unixSeconds * 1000) : new Date();
-      return new Intl.DateTimeFormat('en-CA', {
+      const parts = new Intl.DateTimeFormat('en-US', {
         timeZone: 'America/New_York',
         year: 'numeric',
         month: '2-digit',
         day: '2-digit'
-      }).format(dt);
+      }).formatToParts(dt);
+      const pm = Object.fromEntries(parts.map(p => [p.type, p.value]));
+      return `${pm.year}-${pm.month}-${pm.day}`;
     }
 
     function persistExtraBars(sym = 'QQQ') {
@@ -556,6 +572,8 @@
     }
 
     function applyLiveBar(bar, sym = 'QQQ') {
+      const baseEnd = BASE_DATA[sym][BASE_DATA[sym].length - 1].d;
+      if (!bar || !bar.d || bar.d <= baseEnd) return;
       const base = state.series[sym];
       const last = base[base.length - 1];
       if (bar.d === last.d) {
@@ -585,8 +603,6 @@
       }
 
       const alpha = 1 / 14;
-      const avgGainArr = new Array(n).fill(0);
-      const avgLossArr = new Array(n).fill(0);
       let avgGain = 0;
       let avgLoss = 0;
       for (let i = 1; i < n; i++) {
@@ -600,11 +616,9 @@
           avgGain = alpha * g + (1 - alpha) * avgGain;
           avgLoss = alpha * l + (1 - alpha) * avgLoss;
         }
-        avgGainArr[i] = avgGain;
-        avgLossArr[i] = avgLoss;
         rsi14[i] = avgLoss === 0 ? (avgGain === 0 ? 50 : 100) : 100 - 100 / (1 + avgGain / avgLoss);
       }
-      const res = { ma150, rsi14, avgGainArr, avgLossArr };
+      const res = { ma150, rsi14 };
       calcCache.indSig = sig;
       calcCache.indVal = res;
       return res;
@@ -671,6 +685,34 @@
       };
     }
 
+    function stepStrategy(simState, series, ma150, rsi14, i, isLastUnconfirmed) {
+      const res = evaluateAt(series, ma150, rsi14, i, simState.simHold);
+      if (!res) return { action: 'NONE', res: null };
+
+      if (!simState.simHold && res.signal.startsWith('BUY')) {
+        const buyType = res.signal === 'BUY_LEFT' ? '左侧超跌抄底' : '右侧趋势买入';
+        if (isLastUnconfirmed) return { action: 'PENDING_BUY', res, buyType };
+        simState.simHold = true;
+        simState.openStartIdx = i;
+        simState.openType = res.signal === 'BUY_LEFT' ? 'left' : 'right';
+        return { action: 'BUY', res, buyType, openType: simState.openType };
+      }
+
+      if (simState.simHold && res.signal === 'SELL') {
+        if (simState.openType === 'left' && i < simState.openStartIdx + 2) {
+          return { action: 'NONE', res };
+        }
+        if (isLastUnconfirmed) return { action: 'PENDING_SELL', res };
+        const entryIdx = simState.openStartIdx;
+        const entryType = simState.openType;
+        simState.simHold = false;
+        simState.openStartIdx = null;
+        return { action: 'SELL', res, entryIdx, entryType };
+      }
+
+      return { action: 'NONE', res };
+    }
+
     function scanSeriesSignals(series, ma150, rsi14) {
       const confirmFlag = isSignalConfirmWindow(series[series.length - 1].d);
       const sig = `${getSeriesSig(series)}|${confirmFlag ? '1' : '0'}`;
@@ -678,29 +720,22 @@
 
       const events = [];
       const intervals = [];
-      let simHold = false;
-      let openStartIdx = null;
-      let openType = '';
+      const simState = { simHold: false, openStartIdx: null, openType: '' };
       let pendingEv = null;
 
       for (let i = 150; i < series.length; i++) {
-        const res = evaluateAt(series, ma150, rsi14, i, simHold);
-        if (!res) continue;
         const isLastUnconfirmed = (i === series.length - 1) && !confirmFlag;
-
-        if (!simHold && res.signal.startsWith('BUY')) {
-          const buyType = res.signal === 'BUY_LEFT' ? '左侧超跌抄底' : '右侧趋势买入';
-          if (isLastUnconfirmed) {
-            pendingEv = { isBuy: true, type: buyType };
-            continue;
-          }
-          simHold = true;
-          openStartIdx = i;
-          openType = res.signal === 'BUY_LEFT' ? 'left' : 'right';
+        const step = stepStrategy(simState, series, ma150, rsi14, i, isLastUnconfirmed);
+        if (step.action === 'PENDING_BUY') {
+          pendingEv = { isBuy: true, type: step.buyType };
+        } else if (step.action === 'PENDING_SELL') {
+          pendingEv = { isBuy: false, type: '统一离场清仓' };
+        } else if (step.action === 'BUY') {
+          const res = step.res;
           events.push({
             idx: i,
             date: res.date,
-            type: buyType,
+            type: step.buyType,
             shortTag: res.signal === 'BUY_LEFT' ? '抄底' : '买',
             isBuy: true,
             isLeft: res.signal === 'BUY_LEFT',
@@ -709,17 +744,11 @@
             rsi: res.rT,
             retPct: null
           });
-        } else if (simHold && res.signal === 'SELL') {
-          if (openType === 'left' && i < openStartIdx + 2) continue;
-          if (isLastUnconfirmed) {
-            pendingEv = { isBuy: false, type: '统一离场清仓' };
-            continue;
-          }
-          const entryPrice = series[openStartIdx].c;
+        } else if (step.action === 'SELL') {
+          const res = step.res;
+          const entryPrice = series[step.entryIdx].c;
           const retPct = ((res.cT / entryPrice) - 1) * 100;
-          simHold = false;
-          intervals.push({ startIdx: openStartIdx, endIdx: i, kind: openType });
-          openStartIdx = null;
+          intervals.push({ startIdx: step.entryIdx, endIdx: i, kind: step.entryType });
           events.push({
             idx: i,
             date: res.date,
@@ -734,11 +763,11 @@
           });
         }
       }
-      if (simHold && openStartIdx !== null) {
-        intervals.push({ startIdx: openStartIdx, endIdx: series.length - 1, kind: openType, open: true });
+      if (simState.simHold && simState.openStartIdx !== null) {
+        intervals.push({ startIdx: simState.openStartIdx, endIdx: series.length - 1, kind: simState.openType, open: true });
       }
       const latestEv = events.length > 0 && events[events.length - 1].idx === series.length - 1 ? events[events.length - 1] : null;
-      const val = { events, intervals, isHolding: simHold, entryType: openType, buyIdx: openStartIdx, latestEv, pendingEv };
+      const val = { events, intervals, isHolding: simState.simHold, entryType: simState.openType, buyIdx: simState.openStartIdx, latestEv, pendingEv };
       calcCache.scanSig = sig;
       calcCache.scanVal = val;
       return val;
@@ -757,49 +786,28 @@
       `;
     }
 
-    function computeTargetPrices(series, ma150, rsi14, avgGainArr, avgLossArr) {
+    function computeTargetPrices(series, forceNextDay = false) {
       const n = series.length;
       const isIntradayUnconfirmed = !isSignalConfirmWindow(series[n - 1].d);
-      const endPos = isIntradayUnconfirmed ? n - 1 : n;
-      const prevIdx = endPos - 1;
-      const cPrev = series[prevIdx].c;
-      const maPrev = ma150[prevIdx];
-      const rsiPrev = rsi14[prevIdx];
-      const ag = avgGainArr[prevIdx];
-      const al = avgLossArr[prevIdx];
+      const endPos = forceNextDay ? n : (isIntradayUnconfirmed ? n - 1 : n);
 
       let sum149 = 0;
       for (let i = endPos - 149; i < endPos; i++) sum149 += series[i].c;
       const maCrossPrice = sum149 / 149;
       const drop150Price = series[endPos - 150].c;
       const rightTriggerPrice = Math.max(maCrossPrice, drop150Price);
-      const prevAboveMa = cPrev > maPrev;
-
-      let rsi30Price;
-      if (rsiPrev >= 30) {
-        const delta = 13 * ((7 / 3) * ag - al);
-        rsi30Price = Math.max(0.01, cPrev - Math.max(0, delta));
-      } else {
-        const gainNeeded = 13 * ((3 / 7) * al - ag);
-        rsi30Price = cPrev + Math.max(0, gainNeeded);
-      }
 
       return {
-        isTodayTarget: isIntradayUnconfirmed,
-        cPrev,
+        isTodayTarget: !forceNextDay && isIntradayUnconfirmed,
         maCrossPrice,
-        drop150Price,
-        rightTriggerPrice,
-        prevAboveMa,
-        rsi30Price,
-        rsiPrev
+        rightTriggerPrice
       };
     }
 
     function renderCard() {
       const series = getActiveSeries();
-      const { ma150, rsi14, avgGainArr, avgLossArr } = computeIndicators(series);
-      const tp = computeTargetPrices(series, ma150, rsi14, avgGainArr, avgLossArr);
+      const { ma150, rsi14 } = computeIndicators(series);
+      const tp = computeTargetPrices(series, false);
       const idx = series.length - 1;
       const scan = scanSeriesSignals(series, ma150, rsi14);
       const isHold = scan.isHolding;
@@ -813,7 +821,8 @@
       const maSlope = slopeNum.toFixed(3);
 
       const lockedLeft = isHold && scan.entryType === 'left' && scan.buyIdx !== null && idx < scan.buyIdx + 2;
-      const dayLabel = tp.isTodayTarget ? '今日收盘' : '明日';
+      const expectedDate = getExpectedLatestTradingDate();
+      const isStaleData = ev.date < expectedDate;
 
       // Distance calculations relative to live/latest price ev.cT
       const rightGapPct = ((tp.rightTriggerPrice / ev.cT) - 1) * 100; // >0 means needs to rise X%
@@ -831,11 +840,11 @@
         const inLast5 = (scan.latestEv.date === etNow.date && !['Sat', 'Sun'].includes(etNow.weekday) && etNow.mins >= 955 && etNow.mins < 960);
         if (scan.latestEv.isBuy) {
           ev.badgeClass = scan.latestEv.isLeft ? 'bg-amber-500/25 text-amber-200 border-amber-400/60' : 'bg-emerald-500/25 text-emerald-200 border-emerald-400/60';
-          ev.label = `${inLast5 ? '⚡ 收盘前5分钟触发' : '⚡ 触发'}${scan.latestEv.type} → 可执行全仓买入`;
+          ev.label = `${inLast5 ? '⚡ 收盘前5分钟触发' : '⚡ 触发'}${scan.latestEv.type} → 可执行全仓买入${inLast5 ? '（以 16:00 收盘为准）' : ''}`;
           cardBorderCls = scan.latestEv.isLeft ? 'border-amber-500/60' : 'border-emerald-500/60';
         } else {
           ev.badgeClass = 'bg-rose-500/25 text-rose-200 border-rose-400/60';
-          ev.label = `${inLast5 ? '⚡ 收盘前5分钟触发' : '⚡ 触发'}${scan.latestEv.type} → 可执行清仓卖出`;
+          ev.label = `${inLast5 ? '⚡ 收盘前5分钟触发' : '⚡ 触发'}${scan.latestEv.type} → 可执行清仓卖出${inLast5 ? '（以 16:00 收盘为准）' : ''}`;
           cardBorderCls = 'border-rose-500/60';
         }
       } else if (lockedLeft) {
@@ -843,8 +852,9 @@
         ev.badgeClass = 'bg-blue-500/15 text-blue-300 border-blue-500/40';
       } else if (isHold) {
         if (ev.cT < ev.mT && !ev.condBelow2) {
+          const tpNext = computeTargetPrices(series, true);
           ev.badgeClass = 'bg-amber-500/20 text-amber-200 border-amber-400/50';
-          ev.label = `⚠️ 破线预警（第1天）：收盘低于 MA150，若${dayLabel}仍低于 $${tp.maCrossPrice.toFixed(2)} 且 RSI>30 将触发清仓`;
+          ev.label = `⚠️ 破线预警（第1天）：收盘低于 MA150，若明日仍低于 $${tpNext.maCrossPrice.toFixed(2)} 且 RSI>30 将触发清仓`;
           cardBorderCls = 'border-amber-500/50';
         } else if (maCushionPct > 0 && maCushionPct <= 1.5) {
           alertSubNote = `⚠️ 接近 MA150 警戒线（安全垫仅 +${maCushionPct.toFixed(2)}%）`;
@@ -852,8 +862,9 @@
         }
       } else {
         if (ev.condAboveT && !ev.condAboveT1) {
+          const tpNext = computeTargetPrices(series, true);
           ev.badgeClass = 'bg-emerald-500/15 text-emerald-200 border-emerald-500/40';
-          ev.label = `👀 观察买入（已站上 MA150 第1天）：${dayLabel}收盘站稳 $${tp.rightTriggerPrice.toFixed(2)} 即触发右侧买入`;
+          ev.label = `👀 观察买入（已站上 MA150 第1天）：明日收盘站稳 $${tpNext.rightTriggerPrice.toFixed(2)} 即触发右侧买入`;
           cardBorderCls = 'border-emerald-500/40';
         } else if (rightGapPct > 0 && rightGapPct <= 1.5) {
           alertSubNote = `👀 距右侧触发仅差 +${rightGapPct.toFixed(2)}%，收盘前重点留意`;
@@ -866,7 +877,12 @@
 
       container.className = `rounded-2xl border ${cardBorderCls} bg-slate-900/80 p-4 sm:p-5 shadow-xl transition-colors`;
 
+      const staleBanner = isStaleData
+        ? `<div class="mb-3 rounded-xl border border-amber-500/45 bg-amber-500/15 px-3 py-2 text-[11px] font-medium text-amber-200">⚠️ 数据可能滞后：当前最新 K 线为 ${ev.date}（预期 ${expectedDate}），若非美股休市日请点击「立即刷新」或检查数据源。</div>`
+        : '';
+
       const fullHtml = `
+        ${staleBanner}
         <div class="flex items-start justify-between gap-2 mb-3">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-1.5">
@@ -970,7 +986,7 @@
           </div>
         </div>
         <div class="mb-1.5 flex items-center justify-between gap-2 text-[10px] text-slate-500">
-          <span>单指滑动平移 · 长按/轻点查价 · 双指缩放</span>
+          <span>单指左右平移 · 长按开启十字光标 · 双指缩放</span>
           <div class="flex items-center gap-2 shrink-0">
             <span class="inline-flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm bg-emerald-500/40"></span>持仓</span>
             <span class="text-emerald-400">▲买</span>
@@ -985,7 +1001,7 @@
 
         <!-- Touch-Enabled Candlestick K-Line Canvas -->
         <div class="relative h-56 sm:h-72 w-full rounded-t-xl border border-slate-800/80 bg-slate-950/80 overflow-hidden select-none">
-          <canvas id="kline-QQQ" style="touch-action: none;" class="block h-full w-full cursor-grab active:cursor-grabbing"></canvas>
+          <canvas id="kline-QQQ" style="touch-action: pan-y;" class="block h-full w-full cursor-grab active:cursor-grabbing"></canvas>
         </div>
         <!-- Synced RSI(14) Sub-Chart -->
         <div class="relative h-20 sm:h-24 w-full rounded-b-xl border-x border-b border-slate-800/80 bg-slate-950/90 overflow-hidden select-none mb-4">
@@ -993,20 +1009,17 @@
           <div class="pointer-events-none absolute top-1 left-2 text-[10px] text-slate-400">RSI(14) 副图 · <span class="text-amber-400">30 超卖线</span></div>
         </div>
 
-<!--SPLIT-->`;
+`;
 
       const parts = fullHtml.split('<!--SPLIT-->');
       let top = container.querySelector(':scope > .card-top');
       let chartBox = container.querySelector(':scope > .card-chart');
-      let bottom = container.querySelector(':scope > .card-bottom');
-      if (!top || !chartBox || !bottom) {
-        container.innerHTML = '<div class="card-top"></div><div class="card-chart"></div><div class="card-bottom"></div>';
+      if (!top || !chartBox) {
+        container.innerHTML = '<div class="card-top"></div><div class="card-chart"></div>';
         top = container.querySelector('.card-top');
         chartBox = container.querySelector('.card-chart');
-        bottom = container.querySelector('.card-bottom');
       }
       top.innerHTML = parts[0];
-      bottom.innerHTML = parts[2];
       if (!chartBox.querySelector('#kline-QQQ')) chartBox.innerHTML = parts[1];
       syncChartToolbar();
 
@@ -1036,16 +1049,20 @@
       const w = parent.clientWidth || 360;
       const h = parent.clientHeight || 288;
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
+      const tw = Math.round(w * dpr);
+      const th = Math.round(h * dpr);
+      if (canvas.width !== tw || canvas.height !== th) {
+        canvas.width = tw;
+        canvas.height = th;
+      }
       const ctx = canvas.getContext('2d');
-      ctx.scale(dpr, dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
 
       clampView(series.length);
       const startIdx = state.view.start;
       const endIdx = state.view.end;
       const count = endIdx - startIdx + 1;
-      const useLog = state.logScale;
       const { events, intervals } = scanSeriesSignals(series, ma150, rsi14);
 
       const winEl = document.getElementById('viewWindow-QQQ');
@@ -1068,16 +1085,13 @@
           maxP = Math.max(maxP, ma150[i]);
         }
       }
-      const tr = p => useLog ? Math.log(Math.max(0.01, p)) : p;
-      const invTr = v => useLog ? Math.exp(v) : v;
-      let minV = tr(minP);
-      let maxV = tr(maxP);
-      const vRange = maxV - minV || 1;
-      minV -= vRange * 0.08;
-      maxV += vRange * 0.12;
+      const pRange = Math.max(0.01, maxP - minP);
+      const yDec = pRange < 5 ? 2 : pRange < 30 ? 1 : 0;
+      let minV = minP - pRange * 0.08;
+      let maxV = maxP + pRange * 0.12;
 
       const xOf = (i) => pad.left + ((i - startIdx + 0.5) / count) * plotW;
-      const yOf = (p) => pad.top + ((maxV - tr(p)) / (maxV - minV)) * plotH;
+      const yOf = (p) => pad.top + ((maxV - p) / (maxV - minV)) * plotH;
 
       for (const iv of intervals) {
         if (iv.endIdx < startIdx || iv.startIdx > endIdx) continue;
@@ -1097,14 +1111,13 @@
       ctx.font = '10px Inter, sans-serif';
       ctx.textAlign = 'left';
       for (let g = 0; g <= 4; g++) {
-        const vVal = minV + ((maxV - minV) * g) / 4;
-        const pVal = invTr(vVal);
-        const y = pad.top + ((maxV - vVal) / (maxV - minV)) * plotH;
+        const pVal = minV + ((maxV - minV) * g) / 4;
+        const y = pad.top + ((maxV - pVal) / (maxV - minV)) * plotH;
         ctx.beginPath();
         ctx.moveTo(pad.left, y);
         ctx.lineTo(w - pad.right, y);
         ctx.stroke();
-        ctx.fillText(pVal.toFixed(0), w - pad.right + 5, y + 3);
+        ctx.fillText(pVal.toFixed(yDec), w - pad.right + 5, y + 3);
       }
 
       ctx.textAlign = 'center';
@@ -1252,6 +1265,21 @@
         drawKlineChart(series, ma150, rsi14);
       };
 
+      const scheduleChartRedraw = () => {
+        if (state.touch.rafId) return;
+        state.touch.rafId = requestAnimationFrame(() => {
+          state.touch.rafId = 0;
+          drawKlineChart(series, ma150, rsi14);
+        });
+      };
+      const scheduleTipAt = (clientX) => {
+        state.touch.tipX = clientX;
+        if (state.touch.tipRafId) return;
+        state.touch.tipRafId = requestAnimationFrame(() => {
+          state.touch.tipRafId = 0;
+          showTipAt(state.touch.tipX);
+        });
+      };
       canvas.ontouchstart = (e) => {
         clearTimeout(state.touch.longPressTimer);
         if (e.touches.length === 1) {
@@ -1259,25 +1287,20 @@
           state.touch.startX = t.clientX;
           state.touch.startY = t.clientY;
           state.touch.moved = false;
-          state.touch.longPressed = false;
+          state.touch.axis = null;
+          state.touch.scrubbing = false;
           state.pinch.active = false;
-          if (state.touch.crosshair) {
-            state.drag.active = false;
-            showTipAt(t.clientX);
-          } else {
-            state.drag = { active: true, startX: t.clientX, origStart: startIdx, origEnd: endIdx, plotW };
-            state.touch.longPressTimer = setTimeout(() => {
-              if (!state.touch.moved) {
-                state.touch.crosshair = true;
-                state.touch.longPressed = true;
-                state.drag.active = false;
-                try { navigator.vibrate?.(12); } catch (_) {}
-                showTipAt(t.clientX);
-              }
-            }, 260);
-          }
+          state.drag = { active: true, startX: t.clientX, origStart: startIdx, origEnd: endIdx, plotW };
+          state.touch.longPressTimer = setTimeout(() => {
+            if (!state.touch.moved) {
+              state.touch.scrubbing = true;
+              state.drag.active = false;
+              try { navigator.vibrate?.(12); } catch (_) {}
+              scheduleTipAt(t.clientX);
+            }
+          }, 250);
         } else if (e.touches.length === 2) {
-          state.touch.crosshair = false;
+          state.touch.scrubbing = false;
           state.drag.active = false;
           state.hoverIdx = -1;
           hideTip();
@@ -1286,16 +1309,23 @@
         }
       };
       canvas.ontouchmove = (e) => {
-        e.preventDefault();
         if (e.touches.length === 1) {
           const t = e.touches[0];
-          if (Math.abs(t.clientX - state.touch.startX) > 6 || Math.abs(t.clientY - state.touch.startY) > 6) {
+          const adx = Math.abs(t.clientX - state.touch.startX);
+          const ady = Math.abs(t.clientY - state.touch.startY);
+          if (adx > 5 || ady > 5) {
             state.touch.moved = true;
             clearTimeout(state.touch.longPressTimer);
+            if (!state.touch.scrubbing && state.touch.axis === null) {
+              state.touch.axis = ady > adx ? 'y' : 'x';
+              if (state.touch.axis === 'y') state.drag.active = false;
+            }
           }
-          if (state.touch.crosshair) {
-            showTipAt(t.clientX);
-          } else if (state.drag.active) {
+          if (state.touch.scrubbing) {
+            e.preventDefault();
+            scheduleTipAt(t.clientX);
+          } else if (state.touch.axis === 'x' && state.drag.active) {
+            e.preventDefault();
             if (state.hoverIdx !== -1) {
               state.hoverIdx = -1;
               hideTip();
@@ -1309,9 +1339,10 @@
             if (ne > series.length - 1) { ne = series.length - 1; ns = Math.max(150, ne - span + 1); }
             state.view.start = ns;
             state.view.end = ne;
-            drawKlineChart(series, ma150, rsi14);
+            scheduleChartRedraw();
           }
         } else if (e.touches.length === 2 && state.pinch.active) {
+          e.preventDefault();
           const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
           const ratio = state.pinch.startDist / Math.max(10, dist);
           const origSpan = state.pinch.origEnd - state.pinch.origStart + 1;
@@ -1321,28 +1352,25 @@
           state.view.end = state.view.start + newSpan - 1;
           state.range = 'CUSTOM';
           syncChartToolbar();
-          drawKlineChart(series, ma150, rsi14);
+          scheduleChartRedraw();
         }
       };
       canvas.ontouchend = () => {
         clearTimeout(state.touch.longPressTimer);
-        if (!state.touch.moved && !state.touch.longPressed && !state.pinch.active) {
-          if (state.touch.crosshair) {
-            state.touch.crosshair = false;
-            state.hoverIdx = -1;
-            hideTip();
-            drawKlineChart(series, ma150, rsi14);
-          } else {
-            state.touch.crosshair = true;
-            state.drag.active = false;
-            showTipAt(state.touch.startX);
-          }
+        if (!state.touch.moved && !state.touch.scrubbing && state.hoverIdx !== -1) {
+          state.hoverIdx = -1;
+          hideTip();
+          drawKlineChart(series, ma150, rsi14);
         }
+        state.touch.scrubbing = false;
+        state.touch.axis = null;
         state.drag.active = false;
         state.pinch.active = false;
       };
       canvas.ontouchcancel = () => {
         clearTimeout(state.touch.longPressTimer);
+        state.touch.scrubbing = false;
+        state.touch.axis = null;
         state.drag.active = false;
         state.pinch.active = false;
       };
@@ -1355,10 +1383,15 @@
       const w = parent.clientWidth || 360;
       const h = parent.clientHeight || 96;
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
+      const tw = Math.round(w * dpr);
+      const th = Math.round(h * dpr);
+      if (canvas.width !== tw || canvas.height !== th) {
+        canvas.width = tw;
+        canvas.height = th;
+      }
       const ctx = canvas.getContext('2d');
-      ctx.scale(dpr, dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
 
       const startIdx = state.view.start;
       const endIdx = state.view.end;
@@ -1441,7 +1474,6 @@
       state.range = 'CUSTOM';
       state.hoverIdx = buyIdx;
       state.drag.active = false;
-      state.touch.crosshair = false;
       if (state.page !== 'monitor') {
         switchPage('monitor');
       } else {
@@ -1490,7 +1522,6 @@
       state.range = 'CUSTOM';
       state.hoverIdx = -1;
       state.drag.active = false;
-      state.touch.crosshair = false;
       if (state.page !== 'monitor') {
         switchPage('monitor');
       } else {
@@ -1700,9 +1731,7 @@
     }
 
     function computeAnnualReturns(series, ma150, rsi14) {
-      let simHold = false;
-      let openStartIdx = null;
-      let openType = '';
+      const simState = { simHold: false, openStartIdx: null, openType: '' };
       let eq = 1.0;
       let bh = 1.0;
 
@@ -1728,24 +1757,12 @@
 
           const dailyFactor = series[i].c / series[i - 1].c;
           bh *= dailyFactor;
-          if (simHold) eq *= dailyFactor;
+          if (simState.simHold) eq *= dailyFactor;
         }
 
-        const unconfirmedLast = (i === series.length - 1 && !isSignalConfirmWindow(series[i].d));
-        if (i >= 150 && !unconfirmedLast) {
-          const res = evaluateAt(series, ma150, rsi14, i, simHold);
-          if (res) {
-            if (!simHold && res.signal.startsWith('BUY')) {
-              simHold = true;
-              openStartIdx = i;
-              openType = res.signal === 'BUY_LEFT' ? 'left' : 'right';
-            } else if (simHold && res.signal === 'SELL') {
-              if (!(openType === 'left' && i < openStartIdx + 2)) {
-                simHold = false;
-                openStartIdx = null;
-              }
-            }
-          }
+        if (i >= 150) {
+          const unconfirmedLast = (i === series.length - 1 && !isSignalConfirmWindow(series[i].d));
+          stepStrategy(simState, series, ma150, rsi14, i, unconfirmedLast);
         }
       }
 
@@ -1847,7 +1864,9 @@
           boxCls = 'border-rose-500/25 bg-rose-500/10';
           txtCls = 'text-rose-400';
         }
-        const yLabel = item.year === latestYear ? `${item.year} YTD` : item.year;
+        const yLabel = item.year === latestYear
+          ? `${item.year} YTD`
+          : (item.year === '1999' ? '1999 (10~12月)' : item.year);
         return `
           <button type="button" data-year="${item.year}" class="annual-year-card rounded-xl border p-2 sm:p-2.5 text-center transition hover:brightness-125 active:scale-[0.97] ${boxCls}">
             <div class="text-[10px] font-medium text-slate-400">${yLabel}</div>
@@ -1879,22 +1898,13 @@
     document.getElementById('card-QQQ').addEventListener('click', (e) => {
       const zoomBtn = e.target.closest('.zoom-btn');
       if (zoomBtn) {
-        const act = zoomBtn.dataset.zoom;
-        const series = getActiveSeries();
-        const v = state.view;
-        const curSpan = v.end - v.start + 1;
-        if (act === 'in') {
-          v.start = v.end - Math.max(20, Math.round(curSpan * 0.65)) + 1;
-          state.range = 'CUSTOM';
-        } else if (act === 'out') {
-          v.start = Math.max(150, v.end - Math.min(series.length - 150, Math.round(curSpan * 1.5)) + 1);
-          state.range = 'CUSTOM';
-        } else if (act === 'latest') {
-          v.end = series.length - 1;
-          v.start = Math.max(150, v.end - 130 + 1);
+        if (zoomBtn.dataset.zoom === 'latest') {
+          const series = getActiveSeries();
+          state.view.end = series.length - 1;
+          state.view.start = Math.max(150, state.view.end - 130 + 1);
           state.range = '130D';
+          renderCard();
         }
-        renderCard();
         return;
       }
       const rangeBtn = e.target.closest('.range-btn');
@@ -2328,7 +2338,11 @@
     });
 
     window.addEventListener('mouseup', () => { state.drag.active = false; });
-    window.addEventListener('resize', () => renderAll(false));
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => renderAll(false), 150);
+    });
 
     let deferredInstallPrompt = null;
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -2364,9 +2378,7 @@
       const mapEq = new Map();
       const mapBh = new Map();
       const trades = [];
-      let simHold = false;
-      let openStartIdx = null;
-      let openType = '';
+      const simState = { simHold: false, openStartIdx: null, openType: '' };
       let eq = 1.0;
       let eqNoInt = 1.0;
       let directCashInt = 0;
@@ -2410,7 +2422,7 @@
           prevCloseForEq = c;
           prevDateForEq = d;
         } else {
-          if (simHold) {
+          if (simState.simHold) {
             holdDays++;
             const f = c / prevCloseForEq;
             eq *= f;
@@ -2426,62 +2438,45 @@
         }
 
         const unconfirmedLast = (i === series.length - 1 && !isSignalConfirmWindow(d));
-        const res = unconfirmedLast ? null : evaluateAt(series, ma150, rsi14, i, simHold);
-        if (res) {
-          if (!simHold && res.signal.startsWith('BUY')) {
-            simHold = true;
-            openStartIdx = i;
-            openType = res.signal === 'BUY_LEFT' ? 'left' : 'right';
-            if (feeRate > 0) { eq *= (1 - feeRate); eqNoInt *= (1 - feeRate); }
-            tradeOps++;
-          } else if (simHold && res.signal === 'SELL') {
-            if (!(openType === 'left' && i < openStartIdx + 2)) {
-              if (feeRate > 0) { eq *= (1 - feeRate); eqNoInt *= (1 - feeRate); }
-              tradeOps++;
-              const retPct = ((c / series[openStartIdx].c) * (1 - feeRate) * (1 - feeRate) - 1) * 100;
-              trades.push({
-                sym,
-                retPct,
-                buyIdx: openStartIdx,
-                sellIdx: i,
-                buyDate: series[openStartIdx].d,
-                buyPrice: series[openStartIdx].c,
-                sellDate: d,
-                sellPrice: c,
-                kind: openType,
-                open: false
-              });
-              simHold = false;
-              openStartIdx = null;
-            }
-          }
+        const step = stepStrategy(simState, series, ma150, rsi14, i, unconfirmedLast);
+        if (step.action === 'BUY') {
+          if (feeRate > 0) { eq *= (1 - feeRate); eqNoInt *= (1 - feeRate); }
+          tradeOps++;
+        } else if (step.action === 'SELL') {
+          if (feeRate > 0) { eq *= (1 - feeRate); eqNoInt *= (1 - feeRate); }
+          tradeOps++;
+          const retPct = ((c / series[step.entryIdx].c) * (1 - feeRate) * (1 - feeRate) - 1) * 100;
+          trades.push({
+            sym,
+            retPct,
+            buyIdx: step.entryIdx,
+            sellIdx: i,
+            buyDate: series[step.entryIdx].d,
+            buyPrice: series[step.entryIdx].c,
+            sellDate: d,
+            sellPrice: c,
+            kind: step.entryType,
+            open: false
+          });
         }
         mapEq.set(d, eq);
       }
 
       let openTrade = null;
-      if (simHold && openStartIdx !== null && lastInRangeBar) {
+      if (simState.simHold && simState.openStartIdx !== null && lastInRangeBar) {
         const lastInRangeIdx = series.findIndex(x => x.d === lastInRangeBar.d);
         openTrade = {
           sym,
-          retPct: ((lastInRangeBar.c / series[openStartIdx].c) * (1 - feeRate) - 1) * 100,
-          buyIdx: openStartIdx,
+          retPct: ((lastInRangeBar.c / series[simState.openStartIdx].c) * (1 - feeRate) - 1) * 100,
+          buyIdx: simState.openStartIdx,
           sellIdx: lastInRangeIdx !== -1 ? lastInRangeIdx : series.length - 1,
-          buyDate: series[openStartIdx].d,
-          buyPrice: series[openStartIdx].c,
+          buyDate: series[simState.openStartIdx].d,
+          buyPrice: series[simState.openStartIdx].c,
           sellDate: lastInRangeBar.d,
           sellPrice: lastInRangeBar.c,
-          kind: openType,
+          kind: simState.openType,
           open: true
         };
-      }
-
-      let peak = 1.0;
-      let mdd = 0;
-      for (const v of mapEq.values()) {
-        if (v > peak) peak = v;
-        const dd = (v / peak - 1) * 100;
-        if (dd < mdd) mdd = dd;
       }
 
       const eqVals = Array.from(mapEq.values());
@@ -2496,7 +2491,6 @@
         finalEqNoInt: eqNoInt,
         directCashInt,
         finalBh: bhVals.length ? bhVals[bhVals.length - 1] : 1.0,
-        mdd,
         tradeOps,
         holdDays,
         validDays
@@ -2951,15 +2945,16 @@
 
     function syncPortfolioInputsToDOM() {
       const pf = state.portfolio;
-      document.getElementById('pfCapital').value = pf.capital;
+      const capEl = document.getElementById('pfCapital');
+      if (capEl && document.activeElement !== capEl) capEl.value = pf.capital;
       const minD = state.series.QQQ[150].d;
       const maxD = state.series.QQQ[state.series.QQQ.length - 1].d;
       if (pf.autoEndDate || !pf.endDate || pf.endDate > maxD) pf.endDate = maxD;
       if (!pf.startDate || pf.startDate < minD) pf.startDate = minD;
       const sEl = document.getElementById('pfStartDate');
       const eEl = document.getElementById('pfEndDate');
-      if (sEl) { sEl.min = minD; sEl.max = maxD; sEl.value = pf.startDate; }
-      if (eEl) { eEl.min = minD; eEl.max = maxD; eEl.value = pf.endDate; }
+      if (sEl) { sEl.min = minD; sEl.max = maxD; if (document.activeElement !== sEl) sEl.value = pf.startDate; }
+      if (eEl) { eEl.min = minD; eEl.max = maxD; if (document.activeElement !== eEl) eEl.value = pf.endDate; }
       syncCashAndFeeUI();
       syncPortfolioPresetUI();
     }
