@@ -100,6 +100,7 @@
         <p><span class="font-semibold text-emerald-400">右侧趋势买入（3项同满足）：</span>T日收盘 &gt; MA150、T-1日收盘 &gt; MA150、MA150斜率向上。</p>
         <p><span class="font-semibold text-amber-400">左侧超跌抄底（无视均线）：</span>T日收盘 RSI(14) &lt; 30 即买，至少持有至 T+2 收盘。</p>
         <p><span class="font-semibold text-rose-400">统一离场清仓（2项同满足）：</span>连续两日收盘 &lt; MA150 且 T日 RSI(14) &gt; 30（若仍 &le; 30 则继续死拿至 &gt; 30 再卖）。</p>
+        <p class="text-[11px] text-slate-400">数据口径：历史 K 线采用 Yahoo 前复权口径，盘中实时推流为原始成交价，分红除息日附近可能存在微幅价差。</p>
       </div>
     </details>
 
@@ -127,7 +128,7 @@
             <button id="btnToggleAllLogs" type="button" class="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-slate-300 hover:text-white">显示全部</button>
           </div>
         </div>
-        <p class="mb-2 text-[10px] text-slate-500">点击任意记录可直接在上方 K 线图定位该笔交易</p>
+        <p class="mb-2 text-[11px] text-slate-400">点击任意记录可直接在上方 K 线图定位该笔交易</p>
         <div id="signalLogMobile" class="space-y-2 sm:hidden"></div>
         <div class="hidden sm:block overflow-x-auto">
           <table class="w-full text-left text-xs tabular-nums">
@@ -201,6 +202,7 @@
             <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base font-semibold text-slate-400">$</span>
             <input id="pfCapital" type="number" min="100" step="1000" value="100000" inputmode="decimal" class="w-full rounded-xl border border-slate-700 bg-slate-950 pl-7 pr-3 py-2 text-base font-bold text-white tabular-nums focus:border-blue-500 focus:outline-none" />
           </div>
+          <p id="pfCapitalHint" class="mt-1 hidden text-[11px] text-amber-300"></p>
         </div>
 
         <!-- Date Range Inputs (Native Date Picker + Quick Presets) -->
@@ -216,21 +218,23 @@
             </div>
           </div>
 
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" data-pfrange="YTD" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 text-[11px] text-slate-200 hover:bg-slate-700">今年YTD</button>
-            <button type="button" data-pfrange="1Y" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 text-[11px] text-slate-200 hover:bg-slate-700">近 1 年</button>
-            <button type="button" data-pfrange="3Y" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 text-[11px] text-slate-200 hover:bg-slate-700">近 3 年</button>
-            <button type="button" data-pfrange="5Y" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 text-[11px] text-slate-200 hover:bg-slate-700">近 5 年</button>
-            <button type="button" data-pfrange="10Y" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 text-[11px] text-slate-200 hover:bg-slate-700">近 10 年</button>
-            <button type="button" data-pfrange="2010" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 text-[11px] text-slate-200 hover:bg-slate-700">2010~今</button>
-            <button type="button" data-pfrange="ALL" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 text-[11px] text-slate-200 hover:bg-slate-700">全历史</button>
+          <div class="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+            <button type="button" data-pfrange="YTD" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2 text-[11px] text-slate-200 hover:bg-slate-700">今年YTD</button>
+            <button type="button" data-pfrange="1Y" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2 text-[11px] text-slate-200 hover:bg-slate-700">近 1 年</button>
+            <button type="button" data-pfrange="3Y" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2 text-[11px] text-slate-200 hover:bg-slate-700">近 3 年</button>
+            <button type="button" data-pfrange="5Y" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2 text-[11px] text-slate-200 hover:bg-slate-700">近 5 年</button>
+            <button type="button" data-pfrange="10Y" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2 text-[11px] text-slate-200 hover:bg-slate-700">近 10 年</button>
+            <button type="button" data-pfrange="2010" class="pf-date-btn min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2 text-[11px] text-slate-200 hover:bg-slate-700">2010~今</button>
+            <button type="button" data-pfrange="ALL" class="pf-date-btn col-span-2 sm:col-span-1 min-h-[34px] rounded-lg border border-slate-700 bg-slate-800/80 px-2 text-[11px] text-slate-200 hover:bg-slate-700">全历史</button>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <span class="text-[10px] text-slate-500">极端行情压测:</span>
-            <button type="button" data-pfrange="CRASH_2000" class="pf-date-btn min-h-[30px] rounded-lg border border-slate-700/80 bg-slate-900 px-2 text-[11px] text-slate-300 hover:bg-slate-800">2000~02 科网熊</button>
-            <button type="button" data-pfrange="CRASH_2008" class="pf-date-btn min-h-[30px] rounded-lg border border-slate-700/80 bg-slate-900 px-2 text-[11px] text-slate-300 hover:bg-slate-800">2008~09 次贷熊</button>
-            <button type="button" data-pfrange="CRASH_2020" class="pf-date-btn min-h-[30px] rounded-lg border border-slate-700/80 bg-slate-900 px-2 text-[11px] text-slate-300 hover:bg-slate-800">2020 熔断</button>
-            <button type="button" data-pfrange="CRASH_2022" class="pf-date-btn min-h-[30px] rounded-lg border border-slate-700/80 bg-slate-900 px-2 text-[11px] text-slate-300 hover:bg-slate-800">2022 加息熊</button>
+          <div class="pt-0.5">
+            <div class="mb-1.5 text-[11px] text-slate-400">极端行情压测</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              <button type="button" data-pfrange="CRASH_2000" class="pf-date-btn min-h-[32px] rounded-lg border border-slate-700/80 bg-slate-900 px-2 text-[11px] text-slate-300 hover:bg-slate-800">2000~02 科网熊</button>
+              <button type="button" data-pfrange="CRASH_2008" class="pf-date-btn min-h-[32px] rounded-lg border border-slate-700/80 bg-slate-900 px-2 text-[11px] text-slate-300 hover:bg-slate-800">2008~09 次贷熊</button>
+              <button type="button" data-pfrange="CRASH_2020" class="pf-date-btn min-h-[32px] rounded-lg border border-slate-700/80 bg-slate-900 px-2 text-[11px] text-slate-300 hover:bg-slate-800">2020 熔断</button>
+              <button type="button" data-pfrange="CRASH_2022" class="pf-date-btn min-h-[32px] rounded-lg border border-slate-700/80 bg-slate-900 px-2 text-[11px] text-slate-300 hover:bg-slate-800">2022 加息熊</button>
+            </div>
           </div>
 
           <!-- Cash Interest Rate Selection -->
@@ -410,6 +414,14 @@
         state.autoRefresh = auto === '1' || (auto === null && !!k);
         document.getElementById('autoRefreshToggle').checked = state.autoRefresh;
 
+        const csvOverride = localStorage.getItem('qqq_csv_override_QQQ');
+        if (csvOverride) {
+          const csvRows = JSON.parse(csvOverride);
+          if (Array.isArray(csvRows) && csvRows.length >= 160) {
+            state.series.QQQ = csvRows;
+            state.syncText.QQQ = `已加载本地 CSV · 最新 ${csvRows[csvRows.length - 1].d} (${csvRows.length} 根)`;
+          }
+        }
         const extraBars = localStorage.getItem('qqq_extra_bars_QQQ') || localStorage.getItem('qqq_extra_bars');
         if (extraBars) {
           const bars = JSON.parse(extraBars);
@@ -466,6 +478,93 @@
       return { weekday: pm.weekday, mins, date: toEtDateStr(unixSeconds) };
     }
 
+    const usHolidayCache = new Map();
+    function getUsHolidayInfo(year) {
+      if (usHolidayCache.has(year)) return usHolidayCache.get(year);
+      const holidays = new Set();
+      const halfDays = new Set();
+      const fmt = (dt) => dt.toISOString().slice(0, 10);
+      const addObserved = (m, d) => {
+        const dt = new Date(Date.UTC(year, m - 1, d, 12, 0, 0));
+        const wd = dt.getUTCDay();
+        if (wd === 6) dt.setUTCDate(dt.getUTCDate() - 1);
+        else if (wd === 0) dt.setUTCDate(dt.getUTCDate() + 1);
+        holidays.add(fmt(dt));
+        return dt;
+      };
+      const nthWeekday = (m, weekday, n) => {
+        const dt = new Date(Date.UTC(year, m - 1, 1, 12, 0, 0));
+        const diff = (weekday - dt.getUTCDay() + 7) % 7;
+        dt.setUTCDate(1 + diff + (n - 1) * 7);
+        return dt;
+      };
+      const lastWeekday = (m, weekday) => {
+        const dt = new Date(Date.UTC(year, m, 0, 12, 0, 0));
+        const diff = (dt.getUTCDay() - weekday + 7) % 7;
+        dt.setUTCDate(dt.getUTCDate() - diff);
+        return dt;
+      };
+      // Good Friday (Gregorian Easter - 2 days)
+      const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+      const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+      const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+      const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+      const m = Math.floor((a + 11 * h + 22 * l) / 451);
+      const em = Math.floor((h + l - 7 * m + 114) / 31);
+      const ed = ((h + l - 7 * m + 114) % 31) + 1;
+      const gf = new Date(Date.UTC(year, em - 1, ed - 2, 12, 0, 0));
+      holidays.add(fmt(gf));
+
+      addObserved(1, 1);                                  // New Year's Day
+      if (year >= 1998) holidays.add(fmt(nthWeekday(1, 1, 3))); // MLK Day
+      holidays.add(fmt(nthWeekday(2, 1, 3)));             // Presidents' Day
+      holidays.add(fmt(lastWeekday(5, 1)));               // Memorial Day
+      if (year >= 2021) addObserved(6, 19);               // Juneteenth
+      const july4 = new Date(Date.UTC(year, 6, 4, 12, 0, 0));
+      addObserved(7, 4);                                  // Independence Day
+      if (july4.getUTCDay() >= 2 && july4.getUTCDay() <= 5) {
+        halfDays.add(`${year}-07-03`);
+      }
+      holidays.add(fmt(nthWeekday(9, 1, 1)));             // Labor Day
+      const thx = nthWeekday(11, 4, 4);
+      holidays.add(fmt(thx));                             // Thanksgiving
+      const bf = new Date(thx.getTime());
+      bf.setUTCDate(bf.getUTCDate() + 1);
+      halfDays.add(fmt(bf));                              // Black Friday (13:00 close)
+      const xmas = new Date(Date.UTC(year, 11, 25, 12, 0, 0));
+      addObserved(12, 25);                                // Christmas
+      if (xmas.getUTCDay() >= 2 && xmas.getUTCDay() <= 5) {
+        halfDays.add(`${year}-12-24`);
+      }
+      const info = { holidays, halfDays };
+      usHolidayCache.set(year, info);
+      return info;
+    }
+
+    function isUsMarketHoliday(dateStr) {
+      const y = parseInt(dateStr.slice(0, 4), 10);
+      if (Number.isNaN(y)) return false;
+      return getUsHolidayInfo(y).holidays.has(dateStr);
+    }
+
+    function isUsHalfDay(dateStr) {
+      const y = parseInt(dateStr.slice(0, 4), 10);
+      if (Number.isNaN(y)) return false;
+      return getUsHolidayInfo(y).halfDays.has(dateStr);
+    }
+
+    function isUsTradingDay(dateStr) {
+      const dt = new Date(`${dateStr}T12:00:00Z`);
+      if (Number.isNaN(dt.getTime())) return false;
+      const wd = dt.getUTCDay();
+      if (wd === 0 || wd === 6) return false;
+      return !isUsMarketHoliday(dateStr);
+    }
+
+    function getUsCloseMins(dateStr) {
+      return isUsHalfDay(dateStr) ? 780 : 960;
+    }
+
     function getUsMarketStatus() {
       const et = getEtParts();
       const wd = et.weekday;
@@ -483,19 +582,30 @@
           inRegular: false
         };
       }
-      if (mins >= 955 && mins < 960) {
+      if (isUsMarketHoliday(et.date)) {
+        return {
+          dot: 'bg-slate-400',
+          cls: 'border-slate-700/80 bg-slate-950/70 text-slate-300',
+          text: '美股节假日休市 · 信号已按最近收盘价确认',
+          inRegular: false
+        };
+      }
+      const closeMins = getUsCloseMins(et.date);
+      const warnMins = closeMins - 5;
+      const halfTag = closeMins === 780 ? '（半日市 13:00 收盘）' : '';
+      if (mins >= warnMins && mins < closeMins) {
         return {
           dot: 'bg-rose-400 pulse-dot',
           cls: 'border-rose-500/50 bg-rose-500/15 text-rose-200',
-          text: `美股收盘前5分钟 · 满足条件即触发信号（距收盘 ${fmtDur(960 - mins)}）`,
+          text: `美股收盘前5分钟${halfTag} · 满足条件即触发信号（距收盘 ${fmtDur(closeMins - mins)}）`,
           inRegular: true
         };
       }
-      if (mins >= 570 && mins < 955) {
+      if (mins >= 570 && mins < warnMins) {
         return {
           dot: 'bg-emerald-400 pulse-dot',
           cls: 'border-amber-500/40 bg-amber-500/10 text-amber-200',
-          text: `美股常规盘中 · 距收盘 ${fmtDur(960 - mins)}`,
+          text: `美股常规盘中${halfTag} · 距收盘 ${fmtDur(closeMins - mins)}`,
           inRegular: true
         };
       }
@@ -521,11 +631,14 @@
       const et = getEtParts();
       const dt = new Date(`${et.date}T12:00:00Z`);
       if (Number.isNaN(dt.getTime())) return et.date;
-      let shift = 0;
-      if (et.weekday === 'Sat') shift = 1;
-      else if (et.weekday === 'Sun') shift = 2;
-      else if (et.mins < 570) shift = (et.weekday === 'Mon' ? 3 : 1);
-      if (shift > 0) dt.setUTCDate(dt.getUTCDate() - shift);
+      if (isUsTradingDay(et.date) && et.mins < 570) {
+        dt.setUTCDate(dt.getUTCDate() - 1);
+      }
+      for (let guard = 0; guard < 10; guard++) {
+        const dStr = dt.toISOString().slice(0, 10);
+        if (isUsTradingDay(dStr)) return dStr;
+        dt.setUTCDate(dt.getUTCDate() - 1);
+      }
       return dt.toISOString().slice(0, 10);
     }
 
@@ -878,7 +991,7 @@
       container.className = `rounded-2xl border ${cardBorderCls} bg-slate-900/80 p-4 sm:p-5 shadow-xl transition-colors`;
 
       const staleBanner = isStaleData
-        ? `<div class="mb-3 rounded-xl border border-amber-500/45 bg-amber-500/15 px-3 py-2 text-[11px] font-medium text-amber-200">⚠️ 数据可能滞后：当前最新 K 线为 ${ev.date}（预期 ${expectedDate}），若非美股休市日请点击「立即刷新」或检查数据源。</div>`
+        ? `<div class="mb-3 rounded-xl border border-amber-500/45 bg-amber-500/15 px-3 py-2 text-[11px] font-medium text-amber-200">⚠️ 数据可能滞后：当前最新 K 线为 ${ev.date}（预期 ${expectedDate}），若非美股休市日请点击「刷新行情」或检查数据源。</div>`
         : '';
 
       const fullHtml = `
@@ -973,20 +1086,15 @@
         </div>
 
 <!--SPLIT-->
-        <!-- K-Line Interactive Toolbar (Mobile-Optimized 2-Row) -->
-        <div class="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-[11px] text-slate-400">
-          <div class="grid grid-cols-4 gap-1.5 sm:flex sm:items-center sm:gap-1">
-            ${['6M', '1Y', '3Y', 'MAX'].map(rg => `
-              <button type="button" data-range="${rg}" class="range-btn min-h-[36px] rounded-lg px-2 py-1 font-medium transition active:scale-[0.97] ${state.range === rg ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">${rg}</button>
-            `).join('')}
-          </div>
-          <div class="flex items-center justify-between gap-2">
-            <button type="button" data-zoom="latest" class="zoom-btn min-h-[36px] shrink-0 rounded-lg bg-slate-800 px-3 py-1 font-medium text-blue-300 hover:bg-slate-700 active:scale-[0.97]">最新</button>
-            <span id="viewWindow-QQQ" class="text-[10px] text-slate-500 tabular-nums text-right"></span>
-          </div>
+        <!-- K-Line Interactive Toolbar (Clean 2-Row) -->
+        <div class="mb-2 grid grid-cols-5 gap-1.5 sm:flex sm:items-center sm:gap-1.5 text-[11px]">
+          ${['6M', '1Y', '3Y', 'MAX'].map(rg => `
+            <button type="button" data-range="${rg}" class="range-btn min-h-[36px] rounded-lg px-2 py-1 font-medium transition active:scale-[0.97] ${state.range === rg ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">${rg}</button>
+          `).join('')}
+          <button type="button" data-zoom="latest" class="zoom-btn min-h-[36px] rounded-lg bg-slate-800 px-2 py-1 font-medium text-blue-300 hover:bg-slate-700 active:scale-[0.97]">最新</button>
         </div>
-        <div class="mb-1.5 flex items-center justify-between gap-2 text-[10px] text-slate-500">
-          <span>单指左右平移 · 长按开启十字光标 · 双指缩放</span>
+        <div class="mb-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span id="viewWindow-QQQ" class="min-w-0 truncate tabular-nums"></span>
           <div class="flex items-center gap-2 shrink-0">
             <span class="inline-flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm bg-emerald-500/40"></span>持仓</span>
             <span class="text-emerald-400">▲买</span>
@@ -996,7 +1104,7 @@
 
         <!-- Docked K-Line Inspection Bar (Above Canvas, Never Blocks Chart) -->
         <div id="tooltip-QQQ" class="mb-1.5 flex min-h-[30px] flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-slate-800/90 bg-slate-950/80 px-3 py-1.5 text-[11px] leading-tight text-slate-200 tabular-nums">
-          <span class="text-[10px] text-slate-500">悬停或长按 K 线查看收盘价、涨跌幅、MA150 与 RSI14</span>
+          <span class="text-[11px] text-slate-400">悬停或长按 K 线查看收盘价、涨跌幅、MA150 与 RSI14</span>
         </div>
 
         <!-- Touch-Enabled Candlestick K-Line Canvas -->
@@ -1068,7 +1176,7 @@
       const winEl = document.getElementById('viewWindow-QQQ');
       if (winEl) {
         const winRet = series[startIdx].c > 0 ? ((series[endIdx].c / series[startIdx].c) - 1) * 100 : 0;
-        winEl.innerHTML = `${series[startIdx].d.slice(2)} ~ ${series[endIdx].d.slice(2)} (${count}根 · <span class="${winRet >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${winRet >= 0 ? '+' : ''}${winRet.toFixed(1)}%</span>)`;
+        winEl.innerHTML = `${series[startIdx].d.slice(2)}~${series[endIdx].d.slice(2)} <span class="hidden sm:inline text-slate-400">(${count}根) </span><span class="font-medium ${winRet >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${winRet >= 0 ? '+' : ''}${winRet.toFixed(1)}%</span>`;
       }
 
       const pad = { top: 24, right: 48, bottom: 24, left: 8 };
@@ -1221,7 +1329,7 @@
       const hideTip = () => {
         const tip = document.getElementById('tooltip-QQQ');
         if (tip) {
-          tip.innerHTML = '<span class="text-[10px] text-slate-500">悬停或长按 K 线查看收盘价、涨跌幅、MA150 与 RSI14</span>';
+          tip.innerHTML = '<span class="text-[11px] text-slate-400">悬停或长按 K 线查看收盘价、涨跌幅、MA150 与 RSI14</span>';
         }
       };
 
@@ -1504,6 +1612,7 @@
     }
 
     function jumpChartToRange(startDate, endDate) {
+      hideTip();
       const series = getActiveSeries();
       let sIdx = series.findIndex((b, idx) => idx >= 150 && b.d >= startDate);
       if (sIdx === -1) sIdx = 150;
@@ -1648,9 +1757,15 @@
 
       const tbody = document.getElementById('signalLogBody');
       const mobileList = document.getElementById('signalLogMobile');
+      const isDesktopLogs = window.matchMedia('(min-width: 640px)').matches;
       if (trades.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-slate-500">暂无匹配交易记录</td></tr>';
-        if (mobileList) mobileList.innerHTML = '<div class="py-4 text-center text-xs text-slate-500">暂无匹配交易记录</div>';
+        if (isDesktopLogs) {
+          tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-slate-400">暂无匹配交易记录</td></tr>';
+          if (mobileList) mobileList.innerHTML = '';
+        } else {
+          tbody.innerHTML = '';
+          if (mobileList) mobileList.innerHTML = '<div class="py-4 text-center text-xs text-slate-400">暂无匹配交易记录</div>';
+        }
         return;
       }
 
@@ -1660,43 +1775,47 @@
         return `<span class="font-semibold ${cls}">${t.open ? '浮盈 ' : ''}${sign}${t.retPct.toFixed(2)}%</span>`;
       };
 
-      tbody.innerHTML = trades.map(t => {
-        const badgeCls = t.isLeft ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300';
-        const badgeTxt = t.isLeft ? '左侧抄底' : '右侧趋势';
-        const sellCell = t.open
-          ? `<span class="text-blue-300">持仓中 ($${t.sellPrice.toFixed(2)})</span>`
-          : `${t.sellDate} <span class="text-slate-400">$${t.sellPrice.toFixed(2)}</span>`;
-        return `
-          <tr data-buyidx="${t.buyIdx}" data-sellidx="${t.sellIdx}" class="sig-jump-row cursor-pointer hover:bg-slate-800/60 transition">
-            <td class="py-2 pr-3"><span class="rounded-md px-2 py-0.5 text-[11px] font-medium ${badgeCls}">${badgeTxt}</span></td>
-            <td class="py-2 pr-3 text-slate-200">${t.buyDate} <span class="text-slate-400">$${t.buyPrice.toFixed(2)}</span></td>
-            <td class="py-2 pr-3 text-slate-200">${sellCell}</td>
-            <td class="py-2 pr-3 text-slate-400">${t.holdDays}天</td>
-            <td class="py-2 text-right">${formatRet(t)}</td>
-          </tr>
-        `;
-      }).join('');
-
-      if (mobileList) {
-        mobileList.innerHTML = trades.map(t => {
+      if (isDesktopLogs) {
+        if (mobileList) mobileList.innerHTML = '';
+        tbody.innerHTML = trades.map(t => {
           const badgeCls = t.isLeft ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300';
           const badgeTxt = t.isLeft ? '左侧抄底' : '右侧趋势';
+          const sellCell = t.open
+            ? `<span class="text-blue-300">持仓中 ($${t.sellPrice.toFixed(2)})</span>`
+            : `${t.sellDate} <span class="text-slate-400">$${t.sellPrice.toFixed(2)}</span>`;
           return `
-            <div data-buyidx="${t.buyIdx}" data-sellidx="${t.sellIdx}" class="sig-jump-row cursor-pointer rounded-xl border border-slate-800/80 bg-slate-950/50 px-3 py-2 text-xs tabular-nums active:bg-slate-800/70">
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="rounded-md px-2 py-0.5 text-[11px] font-medium ${badgeCls}">${badgeTxt}</span>
-                  <span class="text-[11px] text-slate-400">持仓 ${t.holdDays} 天</span>
-                </div>
-                <div class="text-xs">${formatRet(t)}</div>
-              </div>
-              <div class="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-300">
-                <span>买: <strong class="text-white">${t.buyDate}</strong> ($${t.buyPrice.toFixed(2)})</span>
-                <span>卖: ${t.open ? `<strong class="text-blue-300">持仓中</strong> ($${t.sellPrice.toFixed(2)})` : `<strong class="text-white">${t.sellDate}</strong> ($${t.sellPrice.toFixed(2)})`}</span>
-              </div>
-            </div>
+            <tr data-buyidx="${t.buyIdx}" data-sellidx="${t.sellIdx}" class="sig-jump-row cursor-pointer hover:bg-slate-800/60 transition">
+              <td class="py-2 pr-3"><span class="rounded-md px-2 py-0.5 text-[11px] font-medium ${badgeCls}">${badgeTxt}</span></td>
+              <td class="py-2 pr-3 text-slate-200">${t.buyDate} <span class="text-slate-400">$${t.buyPrice.toFixed(2)}</span></td>
+              <td class="py-2 pr-3 text-slate-200">${sellCell}</td>
+              <td class="py-2 pr-3 text-slate-400">${t.holdDays}天</td>
+              <td class="py-2 text-right">${formatRet(t)}</td>
+            </tr>
           `;
         }).join('');
+      } else {
+        tbody.innerHTML = '';
+        if (mobileList) {
+          mobileList.innerHTML = trades.map(t => {
+            const badgeCls = t.isLeft ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300';
+            const badgeTxt = t.isLeft ? '左侧抄底' : '右侧趋势';
+            return `
+              <div data-buyidx="${t.buyIdx}" data-sellidx="${t.sellIdx}" class="sig-jump-row cursor-pointer rounded-xl border border-slate-800/80 bg-slate-950/50 px-3 py-2 text-xs tabular-nums active:bg-slate-800/70">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="rounded-md px-2 py-0.5 text-[11px] font-medium ${badgeCls}">${badgeTxt}</span>
+                    <span class="text-[11px] text-slate-400">持仓 ${t.holdDays} 天</span>
+                  </div>
+                  <div class="text-xs">${formatRet(t)}</div>
+                </div>
+                <div class="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-300">
+                  <span>买: <strong class="text-white">${t.buyDate}</strong> ($${t.buyPrice.toFixed(2)})</span>
+                  <span>卖: ${t.open ? `<strong class="text-blue-300">持仓中</strong> ($${t.sellPrice.toFixed(2)})` : `<strong class="text-white">${t.sellDate}</strong> ($${t.sellPrice.toFixed(2)})`}</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
       }
     }
 
@@ -1837,12 +1956,12 @@
         <div class="rounded-xl bg-slate-950/60 p-2 border border-slate-800/80">
           <div class="text-[10px] text-slate-400">单笔最大本金盈利</div>
           <div class="mt-0.5 font-bold text-emerald-400">${bestTrade ? `+${bestTrade.retPct.toFixed(2)}%` : '--'}</div>
-          <div class="text-[9px] text-slate-500">${bestTrade ? `${bestTrade.buyDate.slice(2, 7)}~${bestTrade.sellDate.slice(2, 7)}` : ''}</div>
+          <div class="text-[11px] text-slate-400">${bestTrade ? `${bestTrade.buyDate.slice(2, 7)}~${bestTrade.sellDate.slice(2, 7)}` : ''}</div>
         </div>
         <div class="rounded-xl bg-slate-950/60 p-2 border border-slate-800/80">
           <div class="text-[10px] text-slate-400">单笔最大本金亏损</div>
           <div class="mt-0.5 font-bold ${worstTrade && worstTrade.retPct < 0 ? 'text-rose-400' : 'text-emerald-400'}">${worstTrade ? `${worstTrade.retPct >= 0 ? '+' : ''}${worstTrade.retPct.toFixed(2)}%` : '--'}</div>
-          <div class="text-[9px] text-slate-500">${worstTrade ? `${worstTrade.buyDate.slice(2, 7)}~${worstTrade.sellDate.slice(2, 7)}` : ''}</div>
+          <div class="text-[11px] text-slate-400">${worstTrade ? `${worstTrade.buyDate.slice(2, 7)}~${worstTrade.sellDate.slice(2, 7)}` : ''}</div>
         </div>
       `;
 
@@ -1871,7 +1990,7 @@
           <button type="button" data-year="${item.year}" class="annual-year-card rounded-xl border p-2 sm:p-2.5 text-center transition hover:brightness-125 active:scale-[0.97] ${boxCls}">
             <div class="text-[10px] font-medium text-slate-400">${yLabel}</div>
             <div class="mt-0.5 text-xs sm:text-sm font-bold ${txtCls}">${r >= 0 ? '+' : ''}${r.toFixed(1)}%</div>
-            <div class="mt-0.5 text-[9px] text-slate-500">${state.symbol} ${b >= 0 ? '+' : ''}${b.toFixed(0)}%</div>
+            <div class="mt-0.5 text-[11px] text-slate-400">${state.symbol} ${b >= 0 ? '+' : ''}${b.toFixed(0)}%</div>
           </button>
         `;
       }).join('');
@@ -1972,6 +2091,7 @@
     document.getElementById('btnResetCache').addEventListener('click', () => {
       const sym = state.symbol;
       try {
+        localStorage.removeItem(`qqq_csv_override_${sym}`);
         localStorage.removeItem(`qqq_extra_bars_${sym}`);
         localStorage.removeItem(`qqq_last_live_bar_${sym}`);
         localStorage.removeItem(`qqq_last_alert_key_${sym}`);
@@ -2000,24 +2120,42 @@
       }
     }
 
+    let lastGoodProxyIdx = 0;
+    let yahooCooldownUntil = 0;
     async function fetchYahooJson(pathAndQuery) {
+      if (Date.now() < yahooCooldownUntil) {
+        throw new Error('Proxy cooldown active');
+      }
       const t1 = `https://query1.finance.yahoo.com${pathAndQuery}`;
       const t2 = `https://query2.finance.yahoo.com${pathAndQuery}`;
       const attempts = [
         { url: `https://api.allorigins.win/raw?url=${encodeURIComponent(t1)}`, wrap: false },
-        { url: `https://api.allorigins.win/get?url=${encodeURIComponent(t1)}`, wrap: true },
+        { url: `https://corsproxy.io/?${encodeURIComponent(t1)}`, wrap: false },
         { url: `https://api.allorigins.win/raw?url=${encodeURIComponent(t2)}`, wrap: false },
-        { url: `https://corsproxy.io/?${encodeURIComponent(t1)}`, wrap: false }
+        { url: `https://api.allorigins.win/get?url=${encodeURIComponent(t1)}`, wrap: true }
       ];
-      const racers = attempts.map(async ({ url, wrap }) => {
-        const resp = await fetchWithTimeout(url, 4500);
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        const json = await resp.json();
-        const payload = wrap ? JSON.parse(json.contents) : json;
-        if (!payload?.chart?.result?.[0]) throw new Error('Empty payload');
-        return payload;
-      });
-      return await Promise.any(racers);
+      let lastErr = null;
+      for (let offset = 0; offset < attempts.length; offset++) {
+        const idx = (lastGoodProxyIdx + offset) % attempts.length;
+        const { url, wrap } = attempts[idx];
+        try {
+          const resp = await fetchWithTimeout(url, 3500);
+          if (resp.status === 429) {
+            yahooCooldownUntil = Date.now() + 60000;
+            throw new Error('HTTP 429');
+          }
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const json = await resp.json();
+          const payload = wrap ? JSON.parse(json.contents) : json;
+          if (!payload?.chart?.result?.[0]) throw new Error('Empty payload');
+          lastGoodProxyIdx = idx;
+          return payload;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      yahooCooldownUntil = Date.now() + 30000;
+      throw lastErr || new Error('All proxies failed');
     }
 
     let fhWs = null;
@@ -2116,7 +2254,11 @@
       if (!resp.ok) throw new Error('Finnhub HTTP ' + resp.status);
       const q = await resp.json();
       if (!q || !q.c || q.c <= 0 || !q.t) throw new Error('Invalid Finnhub quote');
-      const quoteDate = toEtDateStr(q.t);
+      const qEt = getEtParts(q.t);
+      if (!isUsTradingDay(qEt.date) || qEt.mins < 570 || qEt.mins > getUsCloseMins(qEt.date) + 5) {
+        return;
+      }
+      const quoteDate = qEt.date;
       const bar = { d: quoteDate, o: Number((q.o || q.c).toFixed(2)), h: Number((q.h || q.c).toFixed(2)), l: Number((q.l || q.c).toFixed(2)), c: Number(q.c.toFixed(2)) };
       const curSeries = state.series[sym];
       const lastDate = curSeries[curSeries.length - 1].d;
@@ -2131,9 +2273,9 @@
 
     function isSignalConfirmWindow(barDate) {
       const et = getEtParts();
-      const isWk = !['Sat', 'Sun'].includes(et.weekday);
-      if (barDate === et.date && isWk && et.mins >= 570 && et.mins < 955) {
-        return false;
+      if (barDate === et.date && isUsTradingDay(et.date)) {
+        const warnMins = getUsCloseMins(et.date) - 5;
+        if (et.mins >= 570 && et.mins < warnMins) return false;
       }
       return true;
     }
@@ -2266,6 +2408,25 @@
       refreshLive(true);
     });
 
+    function parseCsvLine(line) {
+      const out = [];
+      let cur = '', inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQ = !inQ;
+        } else if (ch === ',' && !inQ) {
+          out.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur.trim());
+      return out;
+    }
+
     document.getElementById('csvUpload').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -2277,7 +2438,7 @@
         e.target.value = '';
         return;
       }
-      const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+      const headers = parseCsvLine(lines[0]).map(h => h.replace(/^"|"$/g, '').trim().toLowerCase());
       const dIdx = headers.indexOf('date');
       const oIdx = headers.indexOf('open');
       const hIdx = headers.indexOf('high');
@@ -2289,33 +2450,40 @@
         e.target.value = '';
         return;
       }
-      const rows = [];
+      const rowMap = new Map();
+      const parseNum = (s) => parseFloat((s || '').replace(/,/g, ''));
       for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(',');
-        const adj = parseFloat(cols[adjIdx]);
-        const cls = cIdx !== -1 ? parseFloat(cols[cIdx]) : adj;
+        if (!lines[i].trim()) continue;
+        const cols = parseCsvLine(lines[i]);
+        const adj = parseNum(cols[adjIdx]);
+        const cls = cIdx !== -1 ? parseNum(cols[cIdx]) : adj;
         const fac = (cls && !isNaN(cls)) ? adj / cls : 1;
-        const dStr = (cols[dIdx] || '').trim();
+        const dStr = (cols[dIdx] || '').trim().slice(0, 10);
         if (/^\d{4}-\d{2}-\d{2}$/.test(dStr) && Number.isFinite(adj) && adj > 0) {
           const row = {
             d: dStr,
-            o: Number(((oIdx !== -1 ? parseFloat(cols[oIdx]) : adj) * fac).toFixed(2)),
-            h: Number(((hIdx !== -1 ? parseFloat(cols[hIdx]) : adj) * fac).toFixed(2)),
-            l: Number(((lIdx !== -1 ? parseFloat(cols[lIdx]) : adj) * fac).toFixed(2)),
+            o: Number(((oIdx !== -1 ? parseNum(cols[oIdx]) : adj) * fac).toFixed(2)),
+            h: Number(((hIdx !== -1 ? parseNum(cols[hIdx]) : adj) * fac).toFixed(2)),
+            l: Number(((lIdx !== -1 ? parseNum(cols[lIdx]) : adj) * fac).toFixed(2)),
             c: Number(adj.toFixed(2))
           };
-          if ([row.o, row.h, row.l, row.c].every(Number.isFinite)) rows.push(row);
+          if ([row.o, row.h, row.l, row.c].every(Number.isFinite)) rowMap.set(dStr, row);
         }
       }
+      const rows = Array.from(rowMap.values()).sort((a, b) => a.d.localeCompare(b.d));
       if (rows.length < 160) {
         if (statusEl) statusEl.textContent = `CSV 有效行数仅 ${rows.length}（至少需要 160 行），未导入`;
       } else {
-        rows.sort((a, b) => a.d.localeCompare(b.d));
         const sym = state.symbol;
         state.series[sym] = rows;
         state.view.end = rows.length - 1;
         state.view.start = Math.max(150, rows.length - 130);
         state.syncText[sym] = `已导入 CSV · 最新 ${rows[rows.length - 1].d} (${rows.length} 根)`;
+        try {
+          localStorage.removeItem(`qqq_extra_bars_${sym}`);
+          localStorage.removeItem(`qqq_last_live_bar_${sym}`);
+          localStorage.setItem(`qqq_csv_override_${sym}`, JSON.stringify(rows));
+        } catch (_) {}
         renderAll();
       }
       e.target.value = '';
@@ -2391,11 +2559,19 @@
       let tradeOps = 0;
       let holdDays = 0;
       let validDays = 0;
+      let entryCostIdx = null;
       let lastInRangeBar = null;
 
       for (let i = 0; i < series.length; i++) {
         const d = series[i].d;
-        if (d < startDate || d > endDate) continue;
+        if (d < startDate) {
+          if (i >= firstValidIdx && ma150[i] !== null && ma150[i - 1] !== null && rsi14[i] !== null) {
+            const unconf = (i === series.length - 1 && !isSignalConfirmWindow(d));
+            stepStrategy(simState, series, ma150, rsi14, i, unconf);
+          }
+          continue;
+        }
+        if (d > endDate) break;
         const c = series[i].c;
         lastInRangeBar = series[i];
 
@@ -2421,6 +2597,11 @@
           eqNoInt = 1.0;
           prevCloseForEq = c;
           prevDateForEq = d;
+          if (simState.simHold) {
+            entryCostIdx = i;
+            if (feeRate > 0) { eq *= (1 - feeRate); eqNoInt *= (1 - feeRate); }
+            tradeOps++;
+          }
         } else {
           if (simState.simHold) {
             holdDays++;
@@ -2440,19 +2621,22 @@
         const unconfirmedLast = (i === series.length - 1 && !isSignalConfirmWindow(d));
         const step = stepStrategy(simState, series, ma150, rsi14, i, unconfirmedLast);
         if (step.action === 'BUY') {
+          entryCostIdx = i;
           if (feeRate > 0) { eq *= (1 - feeRate); eqNoInt *= (1 - feeRate); }
           tradeOps++;
         } else if (step.action === 'SELL') {
           if (feeRate > 0) { eq *= (1 - feeRate); eqNoInt *= (1 - feeRate); }
           tradeOps++;
-          const retPct = ((c / series[step.entryIdx].c) * (1 - feeRate) * (1 - feeRate) - 1) * 100;
+          const costIdx = entryCostIdx !== null ? entryCostIdx : step.entryIdx;
+          entryCostIdx = null;
+          const retPct = ((c / series[costIdx].c) * (1 - feeRate) * (1 - feeRate) - 1) * 100;
           trades.push({
             sym,
             retPct,
-            buyIdx: step.entryIdx,
+            buyIdx: costIdx,
             sellIdx: i,
-            buyDate: series[step.entryIdx].d,
-            buyPrice: series[step.entryIdx].c,
+            buyDate: series[costIdx].d,
+            buyPrice: series[costIdx].c,
             sellDate: d,
             sellPrice: c,
             kind: step.entryType,
@@ -2463,15 +2647,16 @@
       }
 
       let openTrade = null;
-      if (simState.simHold && simState.openStartIdx !== null && lastInRangeBar) {
+      const openIdx = entryCostIdx !== null ? entryCostIdx : simState.openStartIdx;
+      if (simState.simHold && openIdx !== null && lastInRangeBar) {
         const lastInRangeIdx = series.findIndex(x => x.d === lastInRangeBar.d);
         openTrade = {
           sym,
-          retPct: ((lastInRangeBar.c / series[simState.openStartIdx].c) * (1 - feeRate) - 1) * 100,
-          buyIdx: simState.openStartIdx,
+          retPct: ((lastInRangeBar.c / series[openIdx].c) * (1 - feeRate) - 1) * 100,
+          buyIdx: openIdx,
           sellIdx: lastInRangeIdx !== -1 ? lastInRangeIdx : series.length - 1,
-          buyDate: series[simState.openStartIdx].d,
-          buyPrice: series[simState.openStartIdx].c,
+          buyDate: series[openIdx].d,
+          buyPrice: series[openIdx].c,
           sellDate: lastInRangeBar.d,
           sellPrice: lastInRangeBar.c,
           kind: simState.openType,
@@ -2499,9 +2684,21 @@
 
     function runPortfolioBacktest() {
       const pf = state.portfolio;
-      const capital = Math.max(100, Number(pf.capital) || 100000);
-      const minValidD = state.series.QQQ[150].d;
-      const maxValidD = state.series.QQQ[state.series.QQQ.length - 1].d;
+      const rawCap = Number(pf.capital);
+      const isCapLow = !Number.isFinite(rawCap) || rawCap < 100;
+      const capital = isCapLow ? 100 : rawCap;
+      const capHint = document.getElementById('pfCapitalHint');
+      if (capHint) {
+        if (isCapLow) {
+          capHint.textContent = '最低回测本金为 $100，当前暂按 $100 计算（失焦后自动修正）';
+          capHint.classList.remove('hidden');
+        } else {
+          capHint.classList.add('hidden');
+        }
+      }
+      const qSeries = state.series.QQQ;
+      const minValidD = qSeries[150].d;
+      const maxValidD = qSeries[qSeries.length - 1].d;
       let startDate = pf.startDate || minValidD;
       let endDate = pf.endDate || maxValidD;
       if (startDate < minValidD) startDate = minValidD;
@@ -2512,69 +2709,79 @@
 
       const cashRate = Math.max(0, Number(pf.cashRate) || 0) / 100;
       const feeRate = pf.useFee ? 0.00002 : 0;
-      const sleeve = simulateSleeve('QQQ', startDate, endDate, cashRate, feeRate);
-      const dates = Array.from(sleeve.mapEq.keys()).sort();
-      if (dates.length < 2) {
-        return { error: '所选时间区间内有效交易日不足，请扩大日期范围。' };
+      const lastBar = qSeries[qSeries.length - 1];
+      const confirmWin = isSignalConfirmWindow(lastBar.d) ? 1 : 0;
+      const cacheKey = `${qSeries.length}|${lastBar.d}|${lastBar.c}|${confirmWin}|${startDate}|${endDate}|${cashRate}|${feeRate}`;
+      let base = state._pfBaseCache && state._pfBaseCache.key === cacheKey ? state._pfBaseCache.val : null;
+      if (!base) {
+        const sleeve = simulateSleeve('QQQ', startDate, endDate, cashRate, feeRate);
+        const dates = Array.from(sleeve.mapEq.keys()).sort();
+        if (dates.length < 2) {
+          return { error: '所选时间区间内有效交易日不足，请扩大日期范围。' };
+        }
+        const firstD = dates[0];
+        const lastD = dates[dates.length - 1];
+        const years = Math.max(1 / 365.2425, (new Date(lastD) - new Date(firstD)) / (365.2425 * 86400000));
+        const finalEq = sleeve.mapEq.get(lastD);
+        const finalBhUnit = sleeve.mapBh.get(lastD);
+        const totalRetPct = (finalEq - 1) * 100;
+        const bhRetPct = (finalBhUnit - 1) * 100;
+        const stratCagr = years >= 0.25 ? (Math.pow(finalEq, 1 / years) - 1) * 100 : null;
+        const bhCagr = years >= 0.25 ? (Math.pow(finalBhUnit, 1 / years) - 1) * 100 : null;
+
+        let peakEq = -Infinity, peakDate = firstD, mddPct = 0, mddPeakDate = firstD, mddTroughDate = firstD;
+        let bhPeak = -Infinity, bhMddPct = 0;
+        for (const d of dates) {
+          const ev = sleeve.mapEq.get(d);
+          if (ev > peakEq) { peakEq = ev; peakDate = d; }
+          const dd = (ev / peakEq - 1) * 100;
+          if (dd < mddPct) { mddPct = dd; mddPeakDate = peakDate; mddTroughDate = d; }
+          const bv = sleeve.mapBh.get(d);
+          if (bv > bhPeak) bhPeak = bv;
+          const bdd = (bv / bhPeak - 1) * 100;
+          if (bdd < bhMddPct) bhMddPct = bdd;
+        }
+        const allTrades = sleeve.trades;
+        const winTrades = allTrades.filter(t => t.retPct > 0);
+        const lossTrades = allTrades.filter(t => t.retPct < 0);
+        const bestTrade = winTrades.length ? winTrades.reduce((a, b) => (b.retPct > a.retPct ? b : a), winTrades[0]) : null;
+        const worstTrade = lossTrades.length ? lossTrades.reduce((a, b) => (b.retPct < a.retPct ? b : a), lossTrades[0]) : null;
+        base = {
+          dates, firstD, lastD, years, tradingDays: dates.length,
+          finalEq, finalBhUnit, totalRetPct, bhRetPct, stratCagr, bhCagr,
+          mddPct, bhMddPct, mddPeakDate, mddTroughDate, bestTrade, worstTrade,
+          cashRate, feeRate, sleeve
+        };
+        state._pfBaseCache = { key: cacheKey, val: base };
       }
 
-      const curve = dates.map(d => ({
+      const curve = base.dates.map(d => ({
         d,
-        stratVal: capital * sleeve.mapEq.get(d),
-        bhVal: capital * sleeve.mapBh.get(d)
+        stratVal: capital * base.sleeve.mapEq.get(d),
+        bhVal: capital * base.sleeve.mapBh.get(d)
       }));
-
-      const firstD = curve[0].d;
-      const lastD = curve[curve.length - 1].d;
-      const years = Math.max(1 / 365.2425, (new Date(lastD) - new Date(firstD)) / (365.2425 * 86400000));
-      const finalStrat = curve[curve.length - 1].stratVal;
-      const finalBh = curve[curve.length - 1].bhVal;
-      const totalRetPct = ((finalStrat / capital) - 1) * 100;
-      const bhRetPct = ((finalBh / capital) - 1) * 100;
-      const stratCagr = years >= 0.25 ? (Math.pow(finalStrat / capital, 1 / years) - 1) * 100 : null;
-      const bhCagr = years >= 0.25 ? (Math.pow(finalBh / capital, 1 / years) - 1) * 100 : null;
-
-      let peakVal = -Infinity, peakDate = firstD, mddPct = 0, mddPeakDate = firstD, mddTroughDate = firstD;
-      for (const pt of curve) {
-        if (pt.stratVal > peakVal) { peakVal = pt.stratVal; peakDate = pt.d; }
-        const dd = (pt.stratVal / peakVal - 1) * 100;
-        if (dd < mddPct) { mddPct = dd; mddPeakDate = peakDate; mddTroughDate = pt.d; }
-      }
-
-      let bhPeak = -Infinity, bhMddPct = 0;
-      for (const pt of curve) {
-        if (pt.bhVal > bhPeak) bhPeak = pt.bhVal;
-        const dd = (pt.bhVal / bhPeak - 1) * 100;
-        if (dd < bhMddPct) bhMddPct = dd;
-      }
-
-      const allTrades = sleeve.trades;
-      const winTrades = allTrades.filter(t => t.retPct > 0);
-      const lossTrades = allTrades.filter(t => t.retPct < 0);
-      const bestTrade = winTrades.length ? winTrades.reduce((a, b) => (b.retPct > a.retPct ? b : a), winTrades[0]) : null;
-      const worstTrade = lossTrades.length ? lossTrades.reduce((a, b) => (b.retPct < a.retPct ? b : a), lossTrades[0]) : null;
 
       return {
         capital,
-        firstD,
-        lastD,
-        years,
-        tradingDays: curve.length,
-        finalStrat,
-        finalBh,
-        totalRetPct,
-        bhRetPct,
-        stratCagr,
-        bhCagr,
-        mddPct,
-        bhMddPct,
-        mddPeakDate,
-        mddTroughDate,
-        bestTrade,
-        worstTrade,
-        cashRate,
-        feeRate,
-        sleeve,
+        firstD: base.firstD,
+        lastD: base.lastD,
+        years: base.years,
+        tradingDays: base.tradingDays,
+        finalStrat: capital * base.finalEq,
+        finalBh: capital * base.finalBhUnit,
+        totalRetPct: base.totalRetPct,
+        bhRetPct: base.bhRetPct,
+        stratCagr: base.stratCagr,
+        bhCagr: base.bhCagr,
+        mddPct: base.mddPct,
+        bhMddPct: base.bhMddPct,
+        mddPeakDate: base.mddPeakDate,
+        mddTroughDate: base.mddTroughDate,
+        bestTrade: base.bestTrade,
+        worstTrade: base.worstTrade,
+        cashRate: base.cashRate,
+        feeRate: base.feeRate,
+        sleeve: base.sleeve,
         curve
       };
     }
@@ -2591,8 +2798,12 @@
       const dpr = window.devicePixelRatio || 1;
       const w = rect.width;
       const h = rect.height || 220;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
+      const targetW = Math.round(w * dpr);
+      const targetH = Math.round(h * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
       const ctx = canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
@@ -2781,27 +2992,27 @@
         <div class="rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 text-center">
           <div class="text-[10px] text-slate-400">总收益率</div>
           <div class="mt-0.5 text-sm sm:text-base font-bold ${res.totalRetPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtSignPct(res.totalRetPct)}</div>
-          <div class="text-[10px] text-slate-500">B&H ${fmtSignPct(res.bhRetPct)}</div>
+          <div class="text-[11px] text-slate-400">B&H ${fmtSignPct(res.bhRetPct)}</div>
         </div>
         <div class="rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 text-center">
           <div class="text-[10px] text-slate-400">年化收益 (CAGR)</div>
           <div class="mt-0.5 text-sm sm:text-base font-bold ${res.stratCagr !== null && res.stratCagr >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtSignPct(res.stratCagr)}</div>
-          <div class="text-[10px] text-slate-500">${res.years < 0.25 ? '不足90天暂不年化' : `B&H ${fmtSignPct(res.bhCagr)}`}</div>
+          <div class="text-[11px] text-slate-400">${res.years < 0.25 ? '不足90天暂不年化' : `B&H ${fmtSignPct(res.bhCagr)}`}</div>
         </div>
         <button type="button" data-rangestart="${res.mddPeakDate}" data-rangeend="${res.mddTroughDate}" class="pf-jump-range rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 text-center transition hover:border-rose-500/40 active:scale-[0.98]">
           <div class="text-[10px] text-slate-400">组合最大回撤 <span class="text-blue-400">↗</span></div>
           <div class="mt-0.5 text-sm sm:text-base font-bold text-rose-400">${res.mddPct.toFixed(2)}%</div>
-          <div class="text-[10px] text-slate-500">${res.mddPeakDate.slice(2,7)}~${res.mddTroughDate.slice(2,7)} · B&H ${res.bhMddPct.toFixed(1)}%</div>
+          <div class="text-[11px] text-slate-400">${res.mddPeakDate.slice(2,7)}~${res.mddTroughDate.slice(2,7)} · B&H ${res.bhMddPct.toFixed(1)}%</div>
         </button>
         <button type="button" ${res.bestTrade ? `data-buyidx="${res.bestTrade.buyIdx}" data-sellidx="${res.bestTrade.sellIdx}"` : 'disabled'} class="pf-jump-trade rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 text-center transition ${res.bestTrade ? 'hover:border-emerald-500/40 active:scale-[0.98]' : 'opacity-70'}">
           <div class="text-[10px] text-slate-400">单笔最大本金盈利 ${res.bestTrade ? '<span class="text-blue-400">↗</span>' : ''}</div>
           <div class="mt-0.5 text-sm sm:text-base font-bold ${res.bestTrade ? 'text-emerald-400' : 'text-slate-400'}">${res.bestTrade ? '+' + res.bestTrade.retPct.toFixed(2) + '%' : '--'}</div>
-          <div class="text-[10px] text-slate-500">${res.bestTrade ? `${res.bestTrade.buyDate.slice(2,7)}~${res.bestTrade.sellDate.slice(2,7)}` : (sl.trades.length ? '区间内无盈利平仓' : '区间内无平仓')}</div>
+          <div class="text-[11px] text-slate-400">${res.bestTrade ? `${res.bestTrade.buyDate.slice(2,7)}~${res.bestTrade.sellDate.slice(2,7)}` : (sl.trades.length ? '区间内无盈利平仓' : '区间内无平仓')}</div>
         </button>
         <button type="button" ${res.worstTrade ? `data-buyidx="${res.worstTrade.buyIdx}" data-sellidx="${res.worstTrade.sellIdx}"` : 'disabled'} class="pf-jump-trade rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 text-center transition ${res.worstTrade ? 'hover:border-rose-500/40 active:scale-[0.98]' : 'opacity-70'}">
           <div class="text-[10px] text-slate-400">单笔最大本金亏损 ${res.worstTrade ? '<span class="text-blue-400">↗</span>' : ''}</div>
           <div class="mt-0.5 text-sm sm:text-base font-bold ${res.worstTrade ? 'text-rose-400' : 'text-slate-400'}">${res.worstTrade ? res.worstTrade.retPct.toFixed(2) + '%' : '--'}</div>
-          <div class="text-[10px] text-slate-500">${res.worstTrade ? `${res.worstTrade.buyDate.slice(2,7)}~${res.worstTrade.sellDate.slice(2,7)}` : (sl.trades.length ? '区间内无亏损平仓' : '区间内无平仓')}</div>
+          <div class="text-[11px] text-slate-400">${res.worstTrade ? `${res.worstTrade.buyDate.slice(2,7)}~${res.worstTrade.sellDate.slice(2,7)}` : (sl.trades.length ? '区间内无亏损平仓' : '区间内无平仓')}</div>
         </button>
       `;
 
@@ -2914,7 +3125,8 @@
       });
       document.querySelectorAll('.pf-date-btn').forEach(btn => {
         const active = btn.dataset.pfrange === pf.datePreset;
-        btn.className = `pf-date-btn min-h-[34px] rounded-lg border px-2.5 text-[11px] transition ${
+        const spanCls = btn.dataset.pfrange === 'ALL' ? 'col-span-2 sm:col-span-1 ' : '';
+        btn.className = `pf-date-btn ${spanCls}min-h-[34px] rounded-lg border px-2 text-[11px] transition ${
           active ? 'border-blue-500 bg-blue-600 font-semibold text-white' : 'border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700'
         }`;
       });
@@ -2963,6 +3175,16 @@
       const val = parseFloat(e.target.value);
       if (!isNaN(val) && val >= 0) {
         state.portfolio.capital = val;
+        syncPortfolioPresetUI();
+        renderPortfolio();
+      }
+    });
+    document.getElementById('pfCapital').addEventListener('blur', (e) => {
+      const val = parseFloat(e.target.value);
+      const clamped = (!Number.isFinite(val) || val < 100) ? (val >= 0 && val < 100 ? 100 : 100000) : val;
+      if (clamped !== state.portfolio.capital || e.target.value !== String(clamped)) {
+        state.portfolio.capital = clamped;
+        e.target.value = clamped;
         syncPortfolioPresetUI();
         renderPortfolio();
       }
@@ -3076,19 +3298,36 @@
     (function bindPfChartEvents() {
       const cv = document.getElementById('portfolioChart');
       if (!cv) return;
-      const updateHover = (clientX) => {
+      let pfHoverRaf = 0;
+      let pendingClientX = null;
+      const flushHover = () => {
+        pfHoverRaf = 0;
+        if (pendingClientX === null) return;
         const res = state._lastPfResult;
         if (!res || !res.curve || !res.curve.length) return;
         const rect = cv.getBoundingClientRect();
         const padLeft = 58, padRight = 12;
-        const rel = Math.max(0, Math.min(1, (clientX - rect.left - padLeft) / Math.max(1, rect.width - padLeft - padRight)));
-        state.portfolio.hoverIdx = Math.round(rel * (res.curve.length - 1));
-        drawPortfolioChart(res);
+        const rel = Math.max(0, Math.min(1, (pendingClientX - rect.left - padLeft) / Math.max(1, rect.width - padLeft - padRight)));
+        const nextIdx = Math.round(rel * (res.curve.length - 1));
+        if (nextIdx !== state.portfolio.hoverIdx) {
+          state.portfolio.hoverIdx = nextIdx;
+          drawPortfolioChart(res);
+        }
       };
-      cv.addEventListener('mousemove', (e) => updateHover(e.clientX));
-      cv.addEventListener('mouseleave', () => { state.portfolio.hoverIdx = -1; if (state._lastPfResult) drawPortfolioChart(state._lastPfResult); });
-      cv.addEventListener('touchstart', (e) => { if (e.touches.length === 1) updateHover(e.touches[0].clientX); }, { passive: true });
-      cv.addEventListener('touchmove', (e) => { if (e.touches.length === 1) updateHover(e.touches[0].clientX); }, { passive: true });
+      const scheduleHover = (clientX) => {
+        pendingClientX = clientX;
+        if (!pfHoverRaf) pfHoverRaf = requestAnimationFrame(flushHover);
+      };
+      cv.addEventListener('mousemove', (e) => scheduleHover(e.clientX));
+      cv.addEventListener('mouseleave', () => {
+        pendingClientX = null;
+        if (pfHoverRaf) { cancelAnimationFrame(pfHoverRaf); pfHoverRaf = 0; }
+        state.portfolio.hoverIdx = -1;
+        if (state._lastPfResult) drawPortfolioChart(state._lastPfResult);
+      });
+      cv.addEventListener('touchstart', (e) => { if (e.touches.length === 1) scheduleHover(e.touches[0].clientX); }, { passive: true });
+      cv.addEventListener('touchmove', (e) => { if (e.touches.length === 1) scheduleHover(e.touches[0].clientX); }, { passive: true });
+      window.matchMedia('(min-width: 640px)').addEventListener('change', () => renderLogs());
     })();
 
     loadPersistedState();
